@@ -1,11 +1,11 @@
 {
-  "id": "/",
+  "id": "/icc",
   "name": "ICC 2027 · Congrès International de Cosmétologie",
   "short_name": "ICC 2027",
-  "description": "2e Congrès International de Cosmétologie (ASCo) — programme, résumés et inscriptions — 21 et 22 octobre 2027, Alger.",
+  "description": "2e Congrès International de Cosmétologie (ASCo) — programme, résumés et inscriptions — 14 et 15 octobre 2027, Alger.",
   "lang": "fr",
   "dir": "ltr",
-  "start_url": "/?app=1#programme",
+  "start_url": "/icc?app=1#programme",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
@@ -18,7 +18,7 @@
     { "src": "/assets/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Programme", "url": "/?app=1#programme", "icons": [{ "src": "/assets/app/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Proposer une session", "url": "/?app=1#proposer", "icons": [{ "src": "/assets/app/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Programme", "url": "/icc?app=1#programme", "icons": [{ "src": "/assets/app/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Proposer une session", "url": "/icc?app=1#proposer", "icons": [{ "src": "/assets/app/icon-192.png", "sizes": "192x192" }] }
   ]
 }

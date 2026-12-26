@@ -354,8 +354,22 @@ const ADMIN = {
   clearProgramme: (a) => svc.clearProgramme(a)
 };
 
+
+/* Migration unique : congrès déplacé du 21-22 au 14-15 octobre 2027 (jours, sessions, propositions, catalogue sponsoring). */
+const shiftDates = v => { if (v == null) return v; const t = typeof v === 'string' ? v : JSON.stringify(v);
+  const r = t.replace(/2027-10-21/g, '2027-10-14').replace(/2027-10-22/g, '2027-10-15').replace(/21 et 22 octobre 2027/g, '14 et 15 octobre 2027').replace(/21 – 22 octobre 2027/g, '14 – 15 octobre 2027');
+  return r === t ? null : r; };
+let migDone = false;
+async function migrate1410() {
+  if (migDone) return; const flag = `${NS}:mig:1410`;
+  if (await db().get(flag)) { migDone = true; return; }
+  for (const k of [K.congress, K.spons]) { const v = await db().get(k); const r = shiftDates(v); if (r) await db().set(k, r); }
+  for (const k of [K.sessions, K.proposals]) { const h = await db().hgetall(k) || {}; const up = {}; for (const [id, v] of Object.entries(h)) { const r = shiftDates(v); if (r) up[id] = r; } if (Object.keys(up).length) await db().hset(k, up); }
+  await db().set(flag, new Date().toISOString()); migDone = true;
+}
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  try { await migrate1410(); } catch (e) { console.error('migration 14-15 octobre', e); }
   if (req.method === 'GET') { const q = new URL(req.url || '/', 'http://x').searchParams; if (q.get('public')) { try { const d = await PUBLIC.getPublic(); res.setHeader('Cache-Control', 'public, max-age=20, s-maxage=30, stale-while-revalidate=600'); return res.status(200).json({ ok: true, data: d }); } catch (e) { return res.status(500).json({ ok: false, error: e.message }); } }
     if (q.get('pdf')) { try { return await servePdf(req, res, q); } catch (e) { console.error(e); res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.status(500).send('Erreur : ' + e.message); } } }
   if (req.method === 'GET') return res.status(200).json({ ok: true, service: 'API programme ICC 2027', db: !!(process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL), admin: !!process.env.ADMIN_PASSWORD });
@@ -375,4 +389,16 @@ module.exports = async (req, res) => {
     if (!known) console.error(e);
     return res.status(200).json({ ok: false, error: known ? e.message : 'Erreur serveur : ' + (e.message || e) });
   }
+};
+
+/* Portail ASCo : statistiques du congrès et jeton d'administration (connexion unique). */
+module.exports.mintAdminToken = name => makeToken(String(name || 'Administrateur').slice(0, 60));
+module.exports.stats = async () => {
+  const [regs, spons] = await Promise.all([store.registrations(), db().hgetall(K.sponreq)]);
+  const R = Object.values(regs || {}).map(x => typeof x === 'string' ? parse(x) : x).filter(Boolean);
+  const S = Object.values(spons || {}).map(x => typeof x === 'string' ? parse(x) : x).filter(Boolean);
+  const sum = (a, f) => a.reduce((t, x) => t + (+f(x) || 0), 0);
+  const byStatus = {}; S.forEach(s => { byStatus[s.status || 'Reçue'] = (byStatus[s.status || 'Reçue'] || 0) + 1; });
+  return { registrations: { total: R.length, paid: R.filter(r => r.paid).length, checkedIn: R.filter(r => r.checkedIn).length, online: R.filter(r => r.source !== 'sur_place').length, amountPaid: sum(R.filter(r => r.paid), r => r.amount) },
+    sponsors: { total: S.length, byStatus, amount: sum(S.filter(s => !/annul|refus/i.test(s.status || '')), s => s.total), confirmed: sum(S.filter(s => /confirm|pay/i.test(s.status || '')), s => s.total) } };
 };

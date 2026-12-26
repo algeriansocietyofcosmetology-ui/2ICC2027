@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Soumission des résumés – 2e Congrès International de Cosmétologie (ICC 2027), Société Algérienne de Cosmétologie, 21 – 22 octobre 2027, Alger.">
+<meta name="description" content="Soumission des résumés – 2e Congrès International de Cosmétologie (ICC 2027), Société Algérienne de Cosmétologie, 14 – 15 octobre 2027, Alger.">
 <meta name="theme-color" content="#3A2059">
 <link rel="icon" type="image/png" href="favicon.png">
 <title>Soumission des résumés · ICC 2027</title>
@@ -314,14 +314,14 @@ body{margin:0}
 <body>
 <header class="nav">
   <div class="nav-in">
-    <div class="brand"><span class="mark" aria-hidden="true"></span><span>ICC 2027 · Résumés</span></div>
+    <a class="brand" href="/" title="Portail de l'ASCo" style="color:inherit;text-decoration:none"><span class="mark" aria-hidden="true"></span><span>ICC 2027 · Résumés</span></a>
     <span class="pill demo" id="demoPill" hidden>Mode démo</span>
     <nav class="tabs" aria-label="Sections">
       <button class="tab" data-view="soumettre">Soumettre</button>
       <button class="tab" data-view="suivi">Suivi</button>
       <button class="tab" data-view="contact">Contact</button>
-      <a class="tab" href="./" style="text-decoration:none">Programme</a>
-      <a class="tab" href="./#inscription" style="text-decoration:none">Inscription</a>
+      <a class="tab" href="/icc" style="text-decoration:none">Programme</a>
+      <a class="tab" href="/icc#inscription" style="text-decoration:none">Inscription</a>
       <button class="tab" data-view="admin">Administration</button>
     </nav>
   </div>
@@ -378,7 +378,7 @@ const DEFAULT_CFG = {
   edition:"2e Congrès International de Cosmétologie",
   short:"ICC 2027",
   themeGeneral:"Building the Future of Cosmetology — Science • Innovation • Excellence",
-  dates:"21 – 22 octobre 2027",
+  dates:"14 – 15 octobre 2027",
   lieu:"Alger",
   submissionMode:"auto",            /* auto | open | closed */
   deadline:"2027-07-31T23:59",
@@ -536,7 +536,7 @@ function render(){
   if(S.view==="soumettre") app.innerHTML=S.submitted?viewDone():viewForm();
   else if(S.view==="suivi") app.innerHTML=viewSuivi();
   else if(S.view==="contact") app.innerHTML=viewContact();
-  else app.innerHTML=S.token?viewAdmin():viewLogin();
+  else app.innerHTML=S.token?(S.data?viewAdmin():'<p style="padding:48px;text-align:center;color:#6b5a7a">Chargement de l\'administration…</p>'):viewLogin();
   bind();
 }
 
@@ -563,7 +563,7 @@ function sectionsRaw(){ return [
     {id:"motscles",label:"Mots-clés",type:"text",req:1,help:"3 à 5 mots-clés séparés par des virgules."}]},
   ...(CFG.bourse&&CFG.bourse.enabled?[{tag:"",title:"Bourse de l'ASCo",desc:`La Société Algérienne de Cosmétologie prend en charge ${CFG.bourse.nb} participants (transport, hébergement et restauration pendant le congrès). Les bourses sont attribuées par le comité d'organisation selon une grille d'évaluation : originalité du travail, répartition géographique, âge, fonction et avis du comité scientifique.`,q:[
     {id:"bourse",label:"Souhaitez-vous candidater à la bourse de l'ASCo ?",type:"radio",req:1,rerender:1,options:["Oui","Non"]},
-    {id:"age",label:"Âge au 21 octobre 2027",type:"number",req:1,half:1,min:18,max:90,showIf:f=>f.bourse==="Oui"},
+    {id:"age",label:"Âge au 14 octobre 2027",type:"number",req:1,half:1,min:18,max:90,showIf:f=>f.bourse==="Oui"},
     {id:"lettre",label:"Lettre de motivation",type:"textarea",req:1,rows:9,maxWords:CFG.bourse.lettreMax||500,showIf:f=>f.bourse==="Oui",help:`${CFG.bourse.lettreMax||500} mots maximum. Présentez votre parcours, l'intérêt de votre participation au congrès et ce que cette prise en charge rendrait possible.`}]}]:[]),
   {tag:"",title:"Déclarations et engagements",desc:"Dernière étape avant l'envoi.",q:[
     {id:"conflits",label:"Conflits d'intérêts",type:"radio",req:1,other:1,otherLabel:"Oui, préciser :",options:["Aucun conflit d'intérêts"]},
@@ -1661,6 +1661,7 @@ function bindDrawer(a){
 }
 
 /* ================== BOOT ================== */
+try{ const t=JSON.parse(sessionStorage.getItem("asco_sso_abs")||"null"); if(t&&t.token){ S.token=t.token; S.view="admin"; sessionStorage.removeItem("asco_sso_abs"); setTimeout(()=>loadAdmin(),0); } }catch(e){}
 (async()=>{ try{ const c=await API.getPublicConfig(); if(c) mergeCfg(c); }catch(e){} render(); })();
 </script>
 <script>I18N.skip=function(){ try{ return S.view==="admin"; }catch(e){ return false; } };</script>

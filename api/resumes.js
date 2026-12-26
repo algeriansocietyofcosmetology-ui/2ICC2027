@@ -19,7 +19,7 @@ const DEFAULTS = {
   edition: '2e Congrès International de Cosmétologie',
   short: 'ICC 2027',
   themeGeneral: 'Building the Future of Cosmetology — Science • Innovation • Excellence',
-  dates: '21 – 22 octobre 2027',
+  dates: '14 – 15 octobre 2027',
   lieu: 'Alger',
   submissionMode: 'auto',
   deadline: '2027-07-31T23:59',
@@ -81,7 +81,11 @@ async function hAll(key) { const h = await db().hgetall(key); return h ? Object.
 async function hGet(key, id) { return parse(await db().hget(key, id)); }
 async function hSet(key, id, obj) { await db().hset(key, { [id]: JSON.stringify(obj) }); }
 
-async function settings() { return parse(await db().get(K.cfg)); }
+async function settings() {
+  const v = await db().get(K.cfg); const t = v == null ? null : typeof v === 'string' ? v : JSON.stringify(v);
+  if (t && /21 – 22 octobre 2027|21 et 22 octobre 2027/.test(t)) { const r = t.replace(/21 – 22 octobre 2027/g, '14 – 15 octobre 2027').replace(/21 et 22 octobre 2027/g, '14 et 15 octobre 2027'); await db().set(K.cfg, r); return parse(r); }
+  return parse(v);
+}
 const VENUE = 'Alger';
 const fixLieu = l => (!String(l || '').trim() || /sheraton|centre\s+international\s+de(s)?\s+conf|\bC\.?I\.?I?\.?C\b/i.test(String(l))) ? VENUE : l;
 async function cfg() { const c = Object.assign({}, DEFAULTS, (await settings()) || {}); c.lieu = fixLieu(c.lieu); return c; }
@@ -545,3 +549,11 @@ module.exports = async (req, res) => {
 };
 /* Appel interne depuis api/index.js (programme) : mêmes actions, sans passer par le réseau. */
 module.exports.internal = (fn, ctx, ...args) => { const f = ACTIONS[fn]; if (!f || !/^programme/.test(fn)) fail('Action inconnue.'); return f(Object.assign({}, ctx, { __int: INTERNAL }), INTERNAL, ...args); };
+
+/* Portail ASCo : statistiques des résumés et jeton d'administration (connexion unique). */
+module.exports.mintAdminToken = () => makeToken();
+module.exports.stats = async () => {
+  const all = Object.values(await hAll(K.abs) || {}).map(x => typeof x === 'string' ? JSON.parse(x) : x).filter(Boolean);
+  const by = {}; all.forEach(a => { by[a.decision || 'en_attente'] = (by[a.decision || 'en_attente'] || 0) + 1; });
+  return { total: all.length, byDecision: by };
+};

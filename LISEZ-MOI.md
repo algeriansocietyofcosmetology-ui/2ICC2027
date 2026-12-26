@@ -1,14 +1,26 @@
-# Plateforme ICC 2027 — Société Algérienne de Cosmétologie
+# Plateforme ASCo + ICC 2027 — Société Algérienne de Cosmétologie
 
-Un seul site regroupe tout le congrès :
+Un seul site regroupe le portail de la société et tout le congrès, avec une base de données commune :
 
 | Adresse | Contenu |
 |---|---|
-| `/` | Programme public, inscription en ligne, badges |
-| `/soumission` | Appel à communications : dépôt, suivi et évaluation des résumés |
-| `/#sponsors` | Devenir sponsor : périodes, paliers, composition à la carte, demande en ligne (avec accusé de réception par e-mail) |
-| `/#admin` | Administration du programme : constructeur, inscriptions, jury posters, attestations, sponsors (demandes, devis, contrats) ; la logistique (visa, billet, transfert, hôtel) est dans l'onglet Intervenants |
-| `/soumission` › Administration | Comité scientifique : résumés, évaluation, décisions, bourse, e-mails |
+| `/` | **Portail ASCo** : la société, événements, formations, adhésion, espace membre, annuaire, documentation, actualités. Le congrès ICC 2027 apparaît en première vue |
+| `/#/admin` | **Administration du portail** : contenus, membres et demandes d'adhésion, paiements, inscriptions aux formations, certificats, messages, newsletter, rôles, sauvegarde, et module **Congrès ICC 2027** |
+| `/icc` | Site du congrès : programme public, inscription en ligne, badges, sponsors (`/icc#sponsors`) |
+| `/icc#admin` | Administration du programme : constructeur, inscriptions, jury posters, attestations, sponsors, logistique des intervenants |
+| `/soumission` | Appel à communications et administration du comité scientifique |
+
+Les anciennes adresses du congrès (`/#inscription`, `/?attestation=…`, QR codes des badges et des sessions) sont redirigées automatiquement vers `/icc`.
+
+## Portail ASCo : administration et connexion unique
+
+- **Première connexion** : `/#/connexion`, identifiant `admin`, mot de passe = `ADMIN_PASSWORD` (le même que celui du congrès). À cette première connexion, la base du portail est créée avec le contenu de départ (pages, événements, actualités…), sans aucun compte ni membre fictif.
+- Créez ensuite les comptes de l'équipe dans **Utilisateurs et rôles** (admin, formation, événements, communication). Le mot de passe temporaire s'affiche une seule fois.
+- Module **Congrès ICC 2027** : chiffres en direct (inscrits, réglés, présents, résumés par décision, sponsoring engagé et confirmé), boutons **Ouvrir** qui entrent dans les administrations du programme et des résumés **sans ressaisir le mot de passe** (super admin, admin, responsable événements), et formulaire pour modifier la rubrique du congrès affichée sur le portail (dates, intitulé, bandeau d'annonce, thématiques, périodes de sponsoring, affichage en page d'accueil).
+- Ce que les visiteurs enregistrent directement dans la base : messages de contact, inscriptions à la newsletter, création de compte membre, demandes d'adhésion (avec justificatif), inscriptions aux formations et événements. Les membres voient leurs données ; l'équipe voit selon son rôle ; les droits sont vérifiés par le serveur.
+- Mots de passe hachés côté serveur (scrypt), jamais renvoyés au navigateur. Images et fichiers déposés stockés à part dans la base.
+- Variable facultative `ADMIN_EMAIL` : identifiant de connexion du super admin à la place de `admin`.
+- Ouvert seul (sans serveur), `index.html` fonctionne en démonstration dans le navigateur.
 
 Les deux administrations utilisent le **même mot de passe** (`ADMIN_PASSWORD`).
 Un résumé accepté s'importe directement dans le programme (onglet Sessions › Importer par référence, ex. `ICC27-0012`), sans aucune liaison à configurer.

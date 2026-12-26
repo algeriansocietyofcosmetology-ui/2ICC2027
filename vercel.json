@@ -6,6 +6,9 @@
     },
     "api/resumes.js": {
       "maxDuration": 60
+    },
+    "api/asco.js": {
+      "maxDuration": 30
     }
   },
   "headers": [
@@ -64,6 +67,21 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/icc",
+      "destination": "/congres.html"
     }
   ]
 }

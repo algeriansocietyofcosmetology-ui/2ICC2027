@@ -3,8 +3,8 @@
    · Pages : réseau d'abord, cache en secours. Fichiers statiques : cache puis mise à jour en arrière-plan.
    · Les appels /api (POST) ne passent jamais par le cache : le programme hors ligne est conservé par la page elle-même.
    Changer VERSION à chaque mise à jour importante force le renouvellement du cache. */
-const VERSION = 'icc27-v3';
-const SHELL = ['/', '/config.js', '/i18n.js', '/i18n-en.js', '/lib/programme.js', '/manifest.webmanifest',
+const VERSION = 'icc27-v4';
+const SHELL = ['/', '/icc', '/config.js', '/i18n.js', '/i18n-en.js', '/lib/programme.js', '/manifest.webmanifest',
   '/soumission', '/assets/logo-asco-symbole.png', '/assets/logo-asco-blanc.png',
   '/assets/app/icon-192.png', '/assets/app/icon-512.png', '/assets/app/apple-touch-icon.png', '/assets/app/favicon-32.png'];
 
@@ -30,7 +30,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;
   // Pages : réseau d'abord (programme toujours à jour), cache si hors ligne
   if (req.mode === 'navigate') {
-    const key = /^\/soumission/.test(url.pathname) ? '/soumission' : '/';
+    const key = /^\/soumission/.test(url.pathname) ? '/soumission' : /^\/icc/.test(url.pathname) ? '/icc' : '/';
     e.respondWith(fetch(req).then(res => { const cp = res.clone(); if (res.ok) caches.open(VERSION).then(c => c.put(key, cp)); return res; })
       .catch(() => caches.match(key).then(r => r || caches.match(req))));
     return;
