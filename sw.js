@@ -3,7 +3,7 @@
    · Pages : réseau d'abord, cache en secours. Fichiers statiques : cache puis mise à jour en arrière-plan.
    · Les appels /api (POST) ne passent jamais par le cache : le programme hors ligne est conservé par la page elle-même.
    Changer VERSION à chaque mise à jour importante force le renouvellement du cache. */
-const VERSION = 'icc27-v2';
+const VERSION = 'icc27-v3';
 const SHELL = ['/', '/config.js', '/i18n.js', '/i18n-en.js', '/lib/programme.js', '/manifest.webmanifest',
   '/soumission', '/assets/logo-asco-symbole.png', '/assets/logo-asco-blanc.png',
   '/assets/app/icon-192.png', '/assets/app/icon-512.png', '/assets/app/apple-touch-icon.png', '/assets/app/favicon-32.png'];

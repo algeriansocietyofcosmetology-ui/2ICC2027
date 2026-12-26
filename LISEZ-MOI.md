@@ -6,7 +6,8 @@ Un seul site regroupe tout le congrès :
 |---|---|
 | `/` | Programme public, inscription en ligne, badges |
 | `/soumission` | Appel à communications : dépôt, suivi et évaluation des résumés |
-| `/#admin` | Administration du programme : constructeur, inscriptions, jury posters, attestations, logistique des intervenants, sponsors |
+| `/#sponsors` | Devenir sponsor : périodes, paliers, composition à la carte, demande en ligne (avec accusé de réception par e-mail) |
+| `/#admin` | Administration du programme : constructeur, inscriptions, jury posters, attestations, sponsors (demandes, devis, contrats) ; la logistique (visa, billet, transfert, hôtel) est dans l'onglet Intervenants |
 | `/soumission` › Administration | Comité scientifique : résumés, évaluation, décisions, bourse, e-mails |
 
 Les deux administrations utilisent le **même mot de passe** (`ADMIN_PASSWORD`).
@@ -40,7 +41,7 @@ Vérification : ouvrez `https://votre-site/api` puis `https://votre-site/api/res
   `logo-asco-blanc.png` (même logo en blanc, pour les fonds mauve), `logo-asco-symbole.png` (symbole seul, carré),
   et les icônes de `assets/app/`. Les attestations, le PDF du programme et les badges les reprennent automatiquement.
 - **Couleurs** : variables en tête de `index.html` et `soumission.html` (`--fap`, `--navy`, `--royal`, `--banner`…).
-- **Sponsoring** : les 4 périodes de l'affiche (Early bird, Standard, Late, Last minute) sont préréglées dans Administration › Sponsors ; les montants des paliers restent à saisir.
+- **Sponsoring** : catalogue repris du fichier de la plateforme de sponsoring (4 périodes avec coefficient, options stand / logo / symposium / atelier / smart badges avec prix par période, paliers OLEA, LAVANDULA, CENTELLA, ARTEMISIA, OPUNTIA). Modifiable dans Administration › Sponsors › Catalogue et tarifs, ou en réimportant un nouveau fichier JSON.
 - **Congrès** (nom, dates, salles, thèmes) : Administration › Configuration. **Résumés** (date limite, thématiques, modèles d'e-mails) : /soumission › Administration › Paramètres.
 - **Tarifs d'inscription** : Administration › Inscriptions › Réglages (la grille livrée est provisoire).
 - **Signature des attestations** : Administration › Attestations (par défaut : Pr Younes Zebbiche, Président de la Société Algérienne de Cosmétologie).

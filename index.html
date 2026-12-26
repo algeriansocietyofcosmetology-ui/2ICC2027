@@ -67,8 +67,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .brand b{font-family:var(--f-display);font-size:16px;font-weight:600}
 .brand span{display:block;font-size:11.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
 .modes{display:flex;gap:2px}
-.modes a{color:var(--muted);padding:17px 12px 14px;font-weight:500;border-bottom:3px solid transparent;white-space:nowrap;text-decoration:none}.modes a:hover{color:var(--royal)}
-.modes button{border:0;background:none;color:var(--muted);padding:17px 12px 14px;cursor:pointer;font-weight:500;border-bottom:3px solid transparent;white-space:nowrap}
+.modes a{color:var(--muted);padding:17px 10px 14px;font-weight:500;border-bottom:3px solid transparent;white-space:nowrap;text-decoration:none}.modes a:hover{color:var(--royal)}
+.modes button{border:0;background:none;color:var(--muted);padding:17px 10px 14px;cursor:pointer;font-weight:500;border-bottom:3px solid transparent;white-space:nowrap}
 .modes button[aria-current="true"]{color:var(--royal);border-bottom-color:var(--royal)}
 .demo{font-size:12px;background:var(--warn-soft);color:var(--warn);font-weight:500;padding:3px 10px;border-radius:99px}
 
@@ -346,9 +346,10 @@ details.card>summary{cursor:pointer;list-style:revert}
     </div>
     <span class="demo" id="demoBadge" hidden>DÉMONSTRATION · données fictives</span>
     <nav class="modes" aria-label="Espace">
-      <button id="m-public" data-act="mode" data-v="public">Programme<span class="lg"> public</span></button>
+      <button id="m-public" data-act="mode" data-v="public">Programme</button>
       <a href="soumission" id="m-abs">Soumettre<span class="lg"> un résumé</span></a>
       <button id="m-reg" data-act="mode" data-v="inscription">S'inscrire</button>
+      <button id="m-spon" data-act="mode" data-v="sponsors">Sponsors</button>
       <button id="m-admin" data-act="mode" data-v="admin">Admin<span class="lg">istration</span></button>
     </nav>
   </div>
@@ -456,8 +457,12 @@ if(LIVE){
   api.comiteDelete=async id=>{ const m=ls.get("comite")||{}, im=ls.get("comimg")||{}; delete m[id]; delete im[id]; ls.set("comite",m); ls.set("comimg",im); return true; };
   api.logiAll=async()=>ls.get("logi")||{};
   api.logiSet=async(pid,rec)=>{ const m=ls.get("logi")||{}; if(!rec){ delete m[pid]; ls.set("logi",m); return null; } const v=Object.assign(clone(rec),{at:new Date().toISOString()}); m[pid]=v; ls.set("logi",m); return v; };
-  api.sponGet=async()=>ls.get("sponsoring");
-  api.sponSet=async d=>{ const v=Object.assign(clone(d),{at:new Date().toISOString()}); ls.set("sponsoring",v); return v; };
+  api.sponGet=async()=>Object.assign({},ls.get("sponsoring")||{},{sponsors:Object.values(ls.get("sponreq")||{})});
+  api.sponSet=async d=>{ d=Object.assign({},d); delete d.sponsors; const v=Object.assign(clone(d),{at:new Date().toISOString()}); ls.set("sponsoring",v); return v; };
+  api.sponPut=async r=>{ const m=ls.get("sponreq")||{}; const v=clone(r); if(!v.num){ const n=(ls.get("sponseq")||0)+1; ls.set("sponseq",n); v.num="SP-"+String(n).padStart(3,"0"); } v.at=new Date().toISOString(); m[v.id]=v; ls.set("sponreq",m); return v; };
+  api.sponDel=async id=>{ const m=ls.get("sponreq")||{}; delete m[id]; ls.set("sponreq",m); return true; };
+  api.sponCatalog=async()=>{ const d=ls.get("sponsoring")||{}, c=P.spCat(d.catalog), cg=ls.get("congress")||P.defaultCongress(); return {catalog:{periods:c.periods,options:c.options,tiers:c.tiers},current:(P.spPeriodOf(c)||{}).id,open:d.publicOpen!==false,congress:{name:cg.name,short:cg.short,days:(cg.days||[]).map(x=>x.date),city:cg.city||"Alger"}}; };
+  api.sponRequest=async x=>{ const d=ls.get("sponsoring")||{}, c=P.spCat(d.catalog), r=P.cleanSponsorRequest(x,c), pe=P.spPeriodOf(c)||{}, q=P.spQuote(c,r.sel,pe.id); const v=await api.sponPut(Object.assign(r,{id:"SP"+Date.now().toString(36),status:"Reçue",date:new Date().toISOString().slice(0,10),period:pe.id,total:q.total,source:"en ligne"})); return {num:v.num,total:q.total,period:pe.label,mailSent:false}; };
   api.attNotes=async()=>ls.get("attnote")||{};
   api.attNoteSet=async(k,id,t)=>{ const m=ls.get("attnote")||{}; if(t) m[k+":"+id]=t; else delete m[k+":"+id]; ls.set("attnote",m); return t; };
   api.attStatus=async()=>ls.get("attsent")||{};
@@ -500,9 +505,10 @@ function render(){
   $("#m-admin").setAttribute("aria-current",String(S.mode==="admin"));
   if(S.mode==="proposer") S.mode="public";
   $("#m-reg").setAttribute("aria-current",String(S.mode==="inscription"));
+  $("#m-spon").setAttribute("aria-current",String(S.mode==="sponsors"));
   $("#demoBadge").hidden=LIVE;
   const c=C(); $("#brandName").textContent=c.short?("Programme · "+c.short):"Programme scientifique";
-  $("#app").innerHTML = S.mode==="public" ? viewPublic() : S.mode==="proposer" ? viewPropose() : S.mode==="inscription" ? viewRegister() : S.mode==="badge" ? viewBadge() : S.mode==="eval" ? viewEval() : S.mode==="attest" ? viewAttest() : S.mode==="comite" ? viewComite() : (S.token&&S.data ? viewAdmin() : viewLogin());
+  $("#app").innerHTML = S.mode==="public" ? viewPublic() : S.mode==="proposer" ? viewPropose() : S.mode==="inscription" ? viewRegister() : S.mode==="sponsors" ? viewSponsorPublic() : S.mode==="badge" ? viewBadge() : S.mode==="eval" ? viewEval() : S.mode==="attest" ? viewAttest() : S.mode==="comite" ? viewComite() : (S.token&&S.data ? viewAdmin() : viewLogin());
   after();
 }
 function after(){ if(S.mode==="admin"&&S.tab==="builder"&&S.data) bindGrid(); if(S.mode==="admin"&&S.tab==="config"&&S.data) renderQR(); placeNow(); netbar(); }
@@ -1012,7 +1018,7 @@ function placeNow(){
 setInterval(()=>{ if(isCongressNow()) { if(S.mode==="public"&&!$(".scrim")&&!(document.activeElement&&document.activeElement.id==="pq")) render(); else placeNow(); } },30000);
 
 /* ======================= Administration ======================= */
-const TABS=[["dash","Tableau de bord"],["builder","Constructeur"],["regs","Inscriptions"],["sessions","Sessions"],["people","Intervenants"],["symposia","Symposiums"],["sponsors","Sponsors"],["logi","Logistique intervenants"],["peval","Évaluation posters"],["attest","Attestations"],["comite","Comité d'organisation"],["proposals","Sessions proposées"],["apercu","Aperçu & PDF"],["audit","Journal"],["config","Configuration"]];
+const TABS=[["dash","Tableau de bord"],["builder","Constructeur"],["regs","Inscriptions"],["sessions","Sessions"],["people","Intervenants"],["symposia","Symposiums"],["sponsors","Sponsors"],["peval","Évaluation posters"],["attest","Attestations"],["comite","Comité d'organisation"],["proposals","Sessions proposées"],["apercu","Aperçu & PDF"],["audit","Journal"],["config","Configuration"]];
 function viewLogin(){
   return `<div class="wrap" style="max-width:460px"><div class="card head stack" style="text-align:center"><span class="mark" style="width:150px;height:70px;display:block;margin:0 auto 4px"></span><span class="eyebrow">Espace d'administration</span><h1 class="h1">Programme scientifique</h1>
     <p class="muted" style="margin:0">Accès réservé au comité d'organisation.</p>
@@ -1021,7 +1027,7 @@ function viewLogin(){
     <div><label class="lbl" for="lg-pw">Mot de passe</label><input class="in" id="lg-pw" type="password" autocomplete="current-password"></div>
     <div id="lg-err"></div><div class="row"><button class="btn" data-act="login">Se connecter</button></div></div></div>`;
 }
-const APP_VERSION="ICC27 · 1.2";
+const APP_VERSION="ICC27 · 1.3";
 function viewAdmin(){
   const nc=ISSUES.filter(i=>i.level==="critique").length;
   return `<div class="wrap admin"><nav class="rail" aria-label="Administration">${TABS.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-current="${S.tab===k}">${l}${k==="builder"&&nc?`<span class="badge">${nc}</span>`:""}${k==="proposals"&&newProps()?`<span class="badge" style="background:var(--royal)">${newProps()}</span>`:""}</button>`).join("")}
@@ -1164,18 +1170,23 @@ function emailCell(pid){ const p=pmap()[pid]; if(!p) return "—";
 async function emSave(pid){ const inp=$("#em-in"); if(!inp) return; const v=inp.value.trim(); if(v&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return toast("Adresse e-mail invalide.");
   const p=clone(pmap()[pid]); if(!p) return; if((p.email||"")===v){ S.emEdit=null; render(); return; } p.email=v;
   try{ const n=await api.savePerson(p); const L=S.data.persons, i=L.findIndex(x=>x.id===n.id); if(i>=0) L[i]=n; S.emEdit=null; S.dataVer=(S.dataVer||0)+1; recompute(); render(); toast("E-mail de "+P.displayName(n)+" enregistré."); }catch(e){ toast(e.message,6000); } }
+function lgBadges(pid){ if(!S.lg||!S.lg.ok) return ""; const r=lgRec(pid), b=[]; if(r.visa.on) b.push("Visa"); if(r.billet.on) b.push("Billet"); if(r.transfert.arr||r.transfert.dep) b.push("Transfert"); if(r.hotel.on) b.push("Hôtel");
+  return `<button class="linkish tiny" data-act="lgedit" data-v="${esc(pid)}" title="Logistique">${b.length?b.map(x=>`<span class="pill st-valide" style="margin:1px">${x}</span>`).join(""):`<span class="muted">—</span>`}</button>`; }
+function peopleSwitch(){ const v=S.peopleSub||"annuaire"; return `<div class="row" style="gap:4px;border-bottom:1px solid var(--line);margin-bottom:4px">${[["annuaire","Annuaire"],["logi","Logistique : visa, billet, transfert, hôtel"]].map(([k,l])=>`<button class="btn ${v===k?"":"subtle"} sm" data-act="peoplesub" data-v="${k}" style="border-radius:8px 8px 0 0">${l}</button>`).join("")}</div>`; }
 function aPeople(){
+  if(S.peopleSub==="logi") return `<div class="row"><div><span class="eyebrow">Annuaire unique · prise en charge</span><h1 class="h1">Intervenants</h1></div></div>`+peopleSwitch()+aLogi();
+  S.lg=S.lg||{d:{},f:{who:"prog",need:"",q:""}}; if(!S.lg.ok) lgLoad();
   const q=(S.pq||"").toLowerCase(), roles={}; sessionsActive().forEach(s=>P.peopleOf(s).forEach(x=>{ (roles[x.id]=roles[x.id]||[]).push(x.role); }));
   const busy={}; ISSUES.filter(i=>i.code==="personne2").forEach(i=>{ (S.data.persons||[]).forEach(p=>{ if(i.message.startsWith(P.displayName(p)+" ")) busy[p.id]=true; }); });
   const dups=P.duplicates(S.data.persons||[]), pm=pmap();
   const L=(S.data.persons||[]).filter(p=>!q||[P.displayName(p),p.institution,p.email,p.specialties].join(" ").toLowerCase().includes(q)).sort((a,b)=>a.lastName.localeCompare(b.lastName,"fr"));
-  return `<div class="row"><div><span class="eyebrow">Annuaire unique</span><h1 class="h1">Intervenants</h1></div><span class="spacer"></span><button class="btn sm" data-act="person" data-v="">+ Nouvelle personne</button></div>
+  return `<div class="row"><div><span class="eyebrow">Annuaire unique</span><h1 class="h1">Intervenants</h1></div><span class="spacer"></span><button class="btn sm" data-act="person" data-v="">+ Nouvelle personne</button></div>${peopleSwitch()}
    ${dups.length?`<div class="card stack" style="gap:8px"><b>Doublons probables (${dups.length})</b>${dups.map(d=>`<div class="row small"><span>${esc(P.displayName(pm[d.a]))} <span class="muted">(${esc(pm[d.a].institution||"—")})</span> ↔ ${esc(P.displayName(pm[d.b]))} <span class="muted">(${esc(pm[d.b].institution||"—")})</span> · <i>${esc(d.reason)}</i></span><span class="spacer"></span><button class="btn ghost sm" data-act="merge" data-a="${esc(d.a)}" data-b="${esc(d.b)}">Fusionner…</button></div>`).join("")}</div>`:""}
    <input class="in" id="pp-q" type="search" placeholder="Nom, établissement, e-mail, spécialité…" value="${esc(S.pq||"")}" style="max-width:360px">
-   <div class="tw"><table><thead><tr><th>Nom</th><th>Établissement</th><th>Rôles au congrès</th><th>Contact (interne)</th><th>Public</th></tr></thead><tbody>
+   <div class="tw"><table><thead><tr><th>Nom</th><th>Établissement</th><th>Rôles au congrès</th><th>Contact (interne)</th><th>Prise en charge</th><th>Public</th></tr></thead><tbody>
    ${L.map(p=>{ const r=roles[p.id]||[]; const cnt={}; r.forEach(x=>cnt[x]=(cnt[x]||0)+1);
      return `<tr class="clk" data-act="person" data-v="${esc(p.id)}"><td><b>${esc(P.displayName(p))}</b>${busy[p.id]?` <span class="issue-c small">⚠ conflit horaire</span>`:""}<div class="small muted">${esc(p.func||"")}</div></td><td class="small">${esc(p.institution||"—")}<div class="muted">${esc([p.city,p.country].filter(Boolean).join(", "))}</div></td>
-     <td class="small">${Object.entries(cnt).map(([k,v])=>`${esc(k)}${v>1?" ×"+v:""}`).join(", ")||`<span class="muted">Aucune affectation</span>`}</td><td class="small">${emailCell(p.id)}<div class="muted">${esc(p.phone||"")}</div></td><td>${p.visible?"Oui":"Non"}</td></tr>`; }).join("")||`<tr><td colspan="5" class="empty">Aucune fiche. Ajoutez une personne ou chargez la démonstration.</td></tr>`}
+     <td class="small">${Object.entries(cnt).map(([k,v])=>`${esc(k)}${v>1?" ×"+v:""}`).join(", ")||`<span class="muted">Aucune affectation</span>`}</td><td class="small">${emailCell(p.id)}<div class="muted">${esc(p.phone||"")}</div></td><td>${lgBadges(p.id)}</td><td>${p.visible?"Oui":"Non"}</td></tr>`; }).join("")||`<tr><td colspan="5" class="empty">Aucune fiche. Ajoutez une personne ou chargez la démonstration.</td></tr>`}
    </tbody></table></div>`;
 }
 
@@ -1629,13 +1640,13 @@ function lgList(){ const f=S.lg.f, R=lgRoles(), q=(f.q||"").toLowerCase();
   if(f.need) L=L.filter(x=>f.need==="transfert"?(x.r.transfert.arr||x.r.transfert.dep):x.r[f.need].on);
   if(q) L=L.filter(x=>[P.displayName(x.p),x.p.institution,x.p.country,x.p.city,x.r.billet.from,x.r.hotel.name].join(" ").toLowerCase().includes(q));
   return L.sort((a,b)=>String(a.p.lastName).localeCompare(b.p.lastName,"fr")); }
-function lgLoad(){ if(S.lg.loading) return; S.lg.loading=true; api.logiAll().then(d=>{ S.lg.d=d||{}; S.lg.loading=false; S.lg.ok=true; if(S.tab==="logi") render(); }).catch(e=>{ S.lg.loading=false; S.lg.ok=true; S.lg.d={}; toast(e.message,8000); render(); }); }
+function lgLoad(){ if(S.lg.loading) return; S.lg.loading=true; api.logiAll().then(d=>{ S.lg.d=d||{}; S.lg.loading=false; S.lg.ok=true; if(S.tab==="people"||S.tab==="logi") render(); }).catch(e=>{ S.lg.loading=false; S.lg.ok=true; S.lg.d={}; toast(e.message,8000); render(); }); }
 function aLogi(){
   S.lg=S.lg||{d:{},f:{who:"prog",need:"",q:""}}; if(!S.lg.ok) lgLoad();
   const all=(S.data.persons||[]).map(p=>lgRec(p.id)), cnt={visa:all.filter(r=>r.visa.on).length,billet:all.filter(r=>r.billet.on).length,transfert:all.filter(r=>r.transfert.arr||r.transfert.dep).length,hotel:all.filter(r=>r.hotel.on).length},
     nights=all.filter(r=>r.hotel.on).reduce((t,r)=>t+lgNights(r.hotel),0), L=lgList(), f=S.lg.f;
   const chip=(pid,k,on,txt)=>`<button class="pill" data-act="lgtog" data-v="${esc(pid)}|${k}" title="Cliquer pour ${on?"retirer":"activer"} la prise en charge" style="cursor:pointer;border:1px solid ${on?"transparent":"var(--line)"};background:${on?"var(--ok-soft)":"transparent"};color:${on?"var(--ok)":"var(--muted)"}">${on?"✓ Oui":"Non"}</button>${txt?`<div class="tiny muted" style="margin-top:3px">${txt}</div>`:""}`;
-  return `<div class="row" style="flex-wrap:wrap;gap:8px"><div><span class="eyebrow">Prise en charge</span><h1 class="h1">Logistique des intervenants</h1></div><span class="spacer"></span><button class="btn ghost sm" data-act="lgreload">Actualiser</button><button class="btn subtle sm" data-act="lgcfg">Réglages des lettres</button></div>
+  return `<div class="row" style="flex-wrap:wrap;gap:8px"><div class="small muted">Prise en charge des intervenants : visa, billet d'avion, transfert aéroport, hôtel.</div><span class="spacer"></span><button class="btn ghost sm" data-act="lgreload">Actualiser</button><button class="btn subtle sm" data-act="lgcfg">Réglages des lettres</button></div>
    <div class="kpis">${[["visa","Visa"],["billet","Billet d'avion"],["transfert","Transfert aéroport"],["hotel","Hôtel"]].map(([k,l])=>`<button class="kpi" data-act="lgneed" data-v="${f.need===k?"":k}" style="cursor:pointer${f.need===k?";outline:2px solid var(--fap)":""}"><b>${cnt[k]}</b><span>${l}${k==="hotel"&&nights?` · ${nights} nuitée(s)`:""}</span></button>`).join("")}</div>
    <div class="card stack" style="gap:8px"><b>Documents</b><div class="row" style="gap:8px;flex-wrap:wrap">
      <button class="btn sm" data-act="lgdoc" data-v="hotel-pdf"${cnt.hotel?"":" disabled"}>⤓ Liste d'hébergement (PDF)</button><button class="btn ghost sm" data-act="lgdoc" data-v="hotel-xlsx"${cnt.hotel?"":" disabled"}>Excel</button>
@@ -1750,7 +1761,7 @@ function lgCfgModal(){ const c=lgCfg(); const I=(k,l)=>`<div><label class="lbl">
 async function lgAct(a,v,t){
   if(a==="lgreload"){ S.lg.ok=false; lgLoad(); render(); return; }
   if(a==="lgneed"){ S.lg.f.need=v||""; render(); return; }
-  if(a==="lgedit") return lgEdit(v);
+  if(a==="lgedit"){ S.lg=S.lg||{d:{},f:{who:"prog",need:"",q:""}}; if(!S.lg.ok){ try{ S.lg.d=await api.logiAll()||{}; S.lg.ok=true; }catch(e){ return toast(e.message); } } closeAll(); return lgEdit(v); }
   if(a==="lgcfg") return lgCfgModal();
   if(a==="lgcfgreset"){ $$("[data-lgc=bodyFr]")[0].value=LG_CFG_DEF.bodyFr; $$("[data-lgc=bodyEn]")[0].value=LG_CFG_DEF.bodyEn; return; }
   if(a==="lgcfgsave"){ const c=lgCfg(); $$("[data-lgc]").forEach(el=>c[el.dataset.lgc]=el.value); try{ await lgSave("_cfg",c); closeAll(); toast("Réglages enregistrés."); render(); }catch(e){ toast(e.message); } return; }
@@ -1765,107 +1776,205 @@ async function lgAct(a,v,t){
     }catch(e){ toast(e.message,7000); } t.disabled=false; t.textContent=old; return; }
 }
 
-/* ===================== Sponsoring : paliers, conditions, sponsors et contrats ===================== */
-const SP_PHASES=[{name:"Early bird",from:"2026-10-01",to:"2027-03-31"},{name:"Standard",from:"2027-04-01",to:"2027-06-30"},{name:"Late",from:"2027-07-01",to:"2027-09-30"},{name:"Last minute",from:"2027-10-01",to:""}];
-const SP_DEF=()=>({phases:SP_PHASES.map(x=>({...x})),tiers:[{id:"T1",name:"Platine",amount:"",area:"",badges:"",workshop:false,symposium:false,extras:""},{id:"T2",name:"Or",amount:"",area:"",badges:"",workshop:false,symposium:false,extras:""},{id:"T3",name:"Argent",amount:"",area:"",badges:"",workshop:false,symposium:false,extras:""},{id:"T4",name:"Bronze",amount:"",area:"",badges:"",workshop:false,symposium:false,extras:""}],
-  sponsors:[],contract:{prefix:"ASCo/ICC27/SP",place:"Alger",signName:"Pr Younes Zebbiche",signRole:"Président de la Société Algérienne de Cosmétologie",orgAddress:"",
+/* ===================== Sponsoring : catalogue (périodes, options, paliers), demandes, contrats ===================== */
+const SP_CONTRACT_DEF=()=>({prefix:"ASCo/ICC27/SP",place:"Alger",signName:"Pr Younes Zebbiche",signRole:"Président de la Société Algérienne de Cosmétologie",orgAddress:"",
   articles:[{t:"Objet",b:"Le présent contrat a pour objet de définir les conditions dans lesquelles {sponsor} apporte son soutien financier au {congres}, organisé par la Société Algérienne de Cosmétologie {dates} à {ville}, et les contreparties qui lui sont accordées."},
-   {t:"Palier et contreparties",b:"Le Sponsor est partenaire au palier « {palier} ». À ce titre, l'Organisateur lui accorde les contreparties suivantes :\n{tableau}"},
+   {t:"Palier et contreparties",b:"Le Sponsor est partenaire au palier « {palier} », au tarif de la période « {periode} ». À ce titre, l'Organisateur lui accorde les prestations suivantes :\n{tableau}"},
    {t:"Montant et modalités de paiement",b:"En contrepartie, le Sponsor verse à l'Organisateur la somme de {montant} DA ({montant_lettres} dinars algériens), {modalites}\nLe paiement s'effectue par virement ou par chèque à l'ordre de la Société Algérienne de Cosmétologie, sur présentation d'une facture."},
-   {t:"Obligations de l'Organisateur",b:"L'Organisateur s'engage à mettre à la disposition du Sponsor les contreparties prévues à l'article 2, à faire figurer son nom et son logo sur les supports de communication du congrès selon son palier, et à lui remettre les badges correspondants."},
-   {t:"Obligations du Sponsor",b:"Le Sponsor s'engage à respecter le règlement du congrès et de l'hôtel, les horaires de montage et de démontage du stand, ainsi que la réglementation en vigueur en matière d'information sur les produits de santé. Il fournit ses logos et supports au plus tard quinze jours avant le congrès."},
+   {t:"Obligations de l'Organisateur",b:"L'Organisateur s'engage à mettre à la disposition du Sponsor les prestations prévues à l'article 2, à faire figurer son nom et son logo sur les supports de communication du congrès selon la visibilité retenue, et à lui remettre les badges correspondants."},
+   {t:"Obligations du Sponsor",b:"Le Sponsor s'engage à respecter le règlement du congrès et du lieu d'accueil, les horaires de montage et de démontage du stand, ainsi que la réglementation en vigueur en matière de produits cosmétiques et de santé. Il fournit ses logos et supports au plus tard quinze jours avant le congrès."},
    {t:"Annulation",b:"En cas d'annulation par le Sponsor moins de trente jours avant le congrès, les sommes versées restent acquises à l'Organisateur. En cas d'annulation du congrès par l'Organisateur, les sommes versées sont intégralement remboursées."},
    {t:"Litiges",b:"Les parties s'efforcent de régler à l'amiable tout différend relatif à l'exécution du présent contrat. À défaut, le litige est porté devant les juridictions compétentes d'Alger."}],
-  modalites:"payable à la signature du présent contrat."}});
-const spD=()=>S.sp.d;
-const spPhase=d=>{ d=d||new Date().toISOString().slice(0,10); const L=(spD().phases||[]); const x=L.find(p=>(!p.from||d>=p.from)&&(!p.to||d<=p.to)); return x?x.name:""; };
-const spTier=id=>(spD().tiers||[]).find(t=>t.id===id)||{};
-const spEff=s=>{ const t=spTier(s.tier), pick=k=>s[k]!==""&&s[k]!=null&&s[k]!==undefined?s[k]:t[k]; return {palier:t.name||"—",amount:pick("amount"),area:pick("area"),badges:pick("badges"),workshop:s.workshop==null?!!t.workshop:!!s.workshop,symposium:s.symposium==null?!!t.symposium:!!s.symposium,extras:pick("extras")||""}; };
+  modalites:"payable à la signature du présent contrat."});
+const SP_STATUTS=["Reçue","Modifié","En cours","Confirmée","Payée","Annulée"], SP_STCLS={"Reçue":"st-a_valider","Modifié":"st-modifie","En cours":"st-valide","Confirmée":"st-publie","Payée":"st-publie","Annulée":"st-annule"};
+const spD=()=>S.sp.d, spC=()=>P.spCat(spD().catalog);
 const spDA=n=>(+n||0).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g," ");
+const spPer=s=>s&&s.period||(P.spPeriodOf(spC(),s&&s.date)||{}).id;
+const spPerL=pid=>((spC().periods||[]).find(p=>p.id===pid)||{}).label||"—";
+const spTierN=id=>((spC().tiers||[]).find(t=>t.id===id)||{}).name||"Sur mesure";
+const spQ=s=>P.spQuote(spC(),s.sel||{},spPer(s));
+const spAmount=s=>s.amountOverride!==""&&s.amountOverride!=null&&isFinite(+s.amountOverride)?+s.amountOverride:spQ(s).total;
 function nombreLettres(n){ n=Math.round(+n||0); if(!n) return "zéro";
   const U=["","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze","treize","quatorze","quinze","seize","dix-sept","dix-huit","dix-neuf"], D=["","dix","vingt","trente","quarante","cinquante","soixante","soixante","quatre-vingt","quatre-vingt"];
   const c100=x=>{ if(x<20) return U[x]; const d=Math.floor(x/10), u=x%10; if(d===7||d===9) return D[d]+(d===7&&u===1?"-et-":"-")+U[10+u]; if(!u) return D[d]+(d===8?"s":""); return D[d]+(u===1&&d<8?"-et-":"-")+U[u]; };
   const c1000=x=>{ const c=Math.floor(x/100), r=x%100; let s=c?(c>1?U[c]+"-":"")+"cent"+(c>1&&!r?"s":""):""; if(r) s+=(s?"-":"")+c100(r); return s; };
   const b=Math.floor(n/1e9), m=Math.floor(n/1e6)%1000, k=Math.floor(n/1000)%1000, r=n%1000, o=[];
   if(b) o.push(c1000(b)+"-milliard"+(b>1?"s":"")); if(m) o.push(c1000(m)+"-million"+(m>1?"s":"")); if(k) o.push(k===1?"mille":c1000(k).replace(/s$/,"")+"-mille"); if(r) o.push(c1000(r)); return o.join("-"); }
-function spLoad(){ if(S.sp.loading) return; S.sp.loading=true; api.sponGet().then(d=>{ const def=SP_DEF(); S.sp.d=d&&d.tiers?Object.assign(def,d,{contract:Object.assign(def.contract,d.contract||{}),phases:(d.phases&&d.phases.length)?d.phases:def.phases}):def; S.sp.loading=false; S.sp.ok=true; if(S.tab==="sponsors") render(); }).catch(e=>{ S.sp.loading=false; S.sp.ok=true; S.sp.d=SP_DEF(); toast(e.message,8000); render(); }); }
-async function spSave(msg){ const d=clone(spD()); delete d.at; delete d.by; const v=await api.sponSet(d); S.sp.d=Object.assign(S.sp.d,{at:v.at}); S.sp.dirty=false; if(msg) toast(msg); }
+function spLoad(){ if(S.sp.loading) return; S.sp.loading=true; api.sponGet().then(d=>{ d=d||{}; S.sp.d={catalog:P.spCat(d.catalog),contract:Object.assign(SP_CONTRACT_DEF(),d.contract||{}),publicOpen:d.publicOpen!==false,sponsors:d.sponsors||[],at:d.at};
+  S.sp.loading=false; S.sp.ok=true; if(S.tab==="sponsors") render(); }).catch(e=>{ S.sp.loading=false; S.sp.ok=true; S.sp.d={catalog:P.spCat(),contract:SP_CONTRACT_DEF(),publicOpen:true,sponsors:[]}; toast(e.message,8000); render(); }); }
+async function spSave(msg){ const d=spD(); const v=await api.sponSet({catalog:d.catalog,contract:d.contract,publicOpen:d.publicOpen}); d.at=v.at; S.sp.dirty=false; if(msg) toast(msg); }
+async function spPutRec(s){ const v=await api.sponPut(s); const L=spD().sponsors, i=L.findIndex(x=>x.id===v.id); if(i>=0) L[i]=v; else L.push(v); return v; }
 const SP_DIRTY=`<span class="pill st-modifie">Modifications non enregistrées</span> <button class="btn sm" data-act="spsave">Enregistrer</button>`;
-const SP_CST=[["brouillon","Brouillon"],["envoye","Envoyé"],["signe","Signé"],["annule","Annulé"]], SP_PST=[["attente","En attente"],["partiel","Partiel"],["regle","Réglé"]];
+function spSetPath(path,val){ const k=path.split("."), last=k.pop(); let o=spD(); k.forEach(x=>o=o[x]=o[x]==null?{}:o[x]); o[last]=val; S.sp.dirty=true; }
 function aSponsors(){
-  S.sp=S.sp||{}; if(!S.sp.ok){ spLoad(); return `<div><span class="eyebrow">Partenaires</span><h1 class="h1">Sponsors</h1></div><p class="small muted">Chargement…</p>`; }
-  const d=spD(), L=d.sponsors||[], tot=L.reduce((t,s)=>t+(+spEff(s).amount||0),0), paid=L.reduce((t,s)=>t+(+s.paid||0),0), badges=L.reduce((t,s)=>t+(+spEff(s).badges||0),0), area=L.reduce((t,s)=>t+(+spEff(s).area||0),0);
-  const syms=[...new Set(sessionsActive().filter(s=>s.type==="symposium"&&s.sponsor&&s.sponsor.company).map(s=>s.sponsor.company.trim()))].filter(n=>!L.some(x=>x.company.trim().toLowerCase()===n.toLowerCase()));
-  const pill=(v,o,cls)=>`<span class="pill ${cls[v]||"st-brouillon"}">${esc((o.find(x=>x[0]===v)||o[0])[1])}</span>`;
-  return `<div class="row" style="flex-wrap:wrap;gap:8px"><div><span class="eyebrow">Partenaires</span><h1 class="h1">Sponsors</h1></div><span class="spacer"></span><span id="sp-dirty">${S.sp.dirty?SP_DIRTY:""}</span><button class="btn ghost sm" data-act="spgrid">⤓ Grille des paliers (PDF)</button></div>
-   <div class="kpis"><div class="kpi"><b>${L.length}</b><span>Sponsors · ${L.filter(s=>s.contractStatus==="signe").length} contrat(s) signé(s)</span></div><div class="kpi"><b>${spDA(tot)}</b><span>DA attendus</span></div><div class="kpi${paid<tot?" warn":""}"><b>${spDA(paid)}</b><span>DA encaissés</span></div><div class="kpi"><b>${badges}</b><span>Badges · ${area} m² de stands</span></div></div>
-   <div class="card stack" style="gap:8px"><div class="row"><b>Périodes de sponsoring</b><span class="spacer"></span><span class="small muted">Période en cours : <b>${esc(spPhase()||"—")}</b></span></div>
-     <div class="row" style="gap:10px;flex-wrap:wrap">${(d.phases||[]).map((x,i)=>`<div style="flex:1;min-width:190px;border:1px solid var(--line);border-radius:10px;padding:8px 10px${spPhase()===x.name?";outline:2px solid var(--royal)":""}"><div class="tiny muted">PHASE 0${i+1}</div><input class="in" data-sp="phases.${i}.name" value="${esc(x.name)}" style="font-weight:600;margin:2px 0 6px"><div class="row" style="gap:4px;flex-wrap:nowrap"><input class="in" type="date" data-sp="phases.${i}.from" value="${esc(x.from)}" title="du"><input class="in" type="date" data-sp="phases.${i}.to" value="${esc(x.to)}" title="au (vide = sans fin)"></div></div>`).join("")}</div>
-     <p class="tiny muted" style="margin:0">La période d'un sponsor est déterminée par la date de son contrat ; elle figure dans le contrat.</p></div>
-   <div class="card stack" style="gap:8px"><div class="row"><b>Conditions de sponsoring par palier</b><span class="spacer"></span><button class="btn subtle sm" data-act="sptieradd">+ Palier</button></div>
-     <p class="small muted" style="margin:0">Valeurs par défaut reprises dans chaque contrat ; elles peuvent être ajustées sponsor par sponsor.</p>
-     <div class="tw" style="border:0"><table><thead><tr><th>Palier</th><th>Montant (DA)</th><th>Stand (m²)</th><th>Badges</th><th>Atelier</th><th>Symposium</th><th>Autres contreparties</th><th></th></tr></thead><tbody>
-     ${(d.tiers||[]).map((t,i)=>`<tr><td><input class="in" data-sp="tiers.${i}.name" value="${esc(t.name)}" style="min-width:90px"></td><td><input class="in" type="number" min="0" step="1000" data-sp="tiers.${i}.amount" value="${esc(t.amount)}" style="width:120px"></td><td><input class="in" type="number" min="0" data-sp="tiers.${i}.area" value="${esc(t.area)}" style="width:80px"></td><td><input class="in" type="number" min="0" data-sp="tiers.${i}.badges" value="${esc(t.badges)}" style="width:70px"></td>
-       <td><label class="switch"><input type="checkbox" data-sp="tiers.${i}.workshop"${t.workshop?" checked":""}></label></td><td><label class="switch"><input type="checkbox" data-sp="tiers.${i}.symposium"${t.symposium?" checked":""}></label></td><td><input class="in" data-sp="tiers.${i}.extras" value="${esc(t.extras)}" placeholder="logo sur l'affiche, le programme…" style="min-width:180px"></td>
-       <td><button class="btn subtle sm" data-act="sptierdel" data-v="${i}" aria-label="Supprimer le palier">✕</button></td></tr>`).join("")}</tbody></table></div></div>
-   <div class="card stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><b>Sponsors et contrats</b><span class="spacer"></span>${syms.length?`<button class="btn ghost sm" data-act="spimpsym">+ Reprendre les ${syms.length} laboratoire(s) des symposiums</button>`:""}<button class="btn sm" data-act="spedit" data-v="">+ Nouveau sponsor</button></div>
-     <div class="tw" style="border:0"><table><thead><tr><th>Sponsor</th><th>Palier</th><th>Montant</th><th>Stand</th><th>Badges</th><th>Atelier</th><th>Sympo</th><th>Contrat</th><th>Paiement</th><th></th></tr></thead><tbody>
-     ${L.map((s,i)=>{ const e=spEff(s); return `<tr><td><button class="linkish" data-act="spedit" data-v="${i}" style="text-align:left"><b>${esc(s.company||"—")}</b></button><div class="tiny muted">${esc([s.rep,s.contactName,s.phone].filter(Boolean).join(" · "))}</div></td><td>${esc(e.palier)}<div class="tiny muted">${esc(spPhase(s.contractDate))}</div></td><td class="mono small">${e.amount?spDA(e.amount)+" DA":"—"}</td><td class="small">${e.area?esc(e.area)+" m²":"—"}${s.standNo?`<div class="tiny muted">n° ${esc(s.standNo)}</div>`:""}</td><td>${esc(e.badges||"—")}</td><td>${e.workshop?"Oui":"Non"}</td><td>${e.symposium?"Oui":"Non"}</td>
-       <td>${pill(s.contractStatus||"brouillon",SP_CST,{envoye:"st-valide",signe:"st-publie",annule:"st-annule"})}${s.contractNo?`<div class="tiny muted mono">${esc(s.contractNo)}</div>`:""}</td><td>${pill(s.payStatus||"attente",SP_PST,{partiel:"st-modifie",regle:"st-publie"})}${+s.paid?`<div class="tiny muted">${spDA(s.paid)} DA</div>`:""}</td>
-       <td style="white-space:nowrap"><button class="btn ghost sm" data-act="spcontract" data-v="${i}">⤓ Contrat</button></td></tr>`; }).join("")||`<tr><td colspan="10" class="empty">Aucun sponsor. Ajoutez-en un${syms.length?" ou reprenez les laboratoires des symposiums":""}.</td></tr>`}</tbody></table></div></div>
-   <details class="card"><summary><b>Modèle de contrat</b> <span class="small muted">· articles, signataire, modalités de paiement</span></summary><div class="stack" style="margin-top:10px">
-     <div class="fgrid">${[["prefix","Préfixe des numéros de contrat"],["place","Fait à"],["signName","Signataire (Organisateur)"],["signRole","Qualité du signataire"],["orgAddress","Adresse de l'ASCo (facultatif)"],["modalites","Modalités de paiement {modalites}"]].map(([k,l])=>`<div><label class="lbl">${l}</label><input class="in" data-sp="${k==="modalites"?"contract.modalites":"contract."+k}" value="${esc(d.contract[k])}"></div>`).join("")}</div>
-     ${d.contract.articles.map((x,i)=>`<div class="stack" style="gap:4px"><div class="row" style="gap:6px"><span class="small muted" style="width:70px">Article ${i+1}</span><input class="in" data-sp="contract.articles.${i}.t" value="${esc(x.t)}"><button class="btn subtle sm" data-act="spartdel" data-v="${i}" aria-label="Supprimer l'article">✕</button></div><textarea class="ta" rows="3" data-sp="contract.articles.${i}.b">${esc(x.b)}</textarea></div>`).join("")}
+  S.sp=S.sp||{}; S.sp.f=S.sp.f||{st:"",q:""}; S.sp.view=S.sp.view||"list";
+  if(!S.sp.ok){ spLoad(); return `<div><span class="eyebrow">Partenaires</span><h1 class="h1">Sponsors</h1></div><p class="small muted">Chargement…</p>`; }
+  const d=spD(), c=spC(), cur=P.spPeriodOf(c)||{}, L=d.sponsors||[], act=L.filter(s=>s.status!=="Annulée");
+  const tot=act.reduce((t,s)=>t+spAmount(s),0), paid=L.reduce((t,s)=>t+(+s.paid||0),0), m2=act.reduce((t,s)=>t+spQ(s).m2,0), bdg=act.reduce((t,s)=>t+spQ(s).badges,0);
+  const tabs=[["list","Sponsors et demandes"],["catalog","Catalogue et tarifs"],["contract","Modèle de contrat"]];
+  let body="";
+  if(S.sp.view==="list"){ const f=S.sp.f, q=(f.q||"").toLowerCase(); const V=L.filter(s=>(!f.st||s.status===f.st)&&(!q||[s.num,s.company,s.brand,s.contact,s.email].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.num||"").localeCompare(String(a.num||"")));
+    body=`<div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="sp-q" type="search" placeholder="N°, entreprise, contact…" value="${esc(f.q)}" style="max-width:260px">
+      <select class="sel" id="sp-st" style="width:auto"><option value="">Tous les statuts</option>${SP_STATUTS.map(x=>`<option${f.st===x?" selected":""}>${x}</option>`).join("")}</select><span class="small muted">${V.length} / ${L.length}</span><span class="spacer"></span>
+      <button class="btn ghost sm" data-act="spxlsx"${L.length?"":" disabled"}>Excel</button><button class="btn sm" data-act="spedit" data-v="">+ Nouveau sponsor</button></div>
+     <div class="tw"><table><thead><tr><th>N°</th><th>Entreprise</th><th>Palier · période</th><th>Prestations</th><th>Montant</th><th>Statut</th><th>Encaissé</th><th></th></tr></thead><tbody>
+     ${V.map(s=>{ const qq=spQ(s); return `<tr><td class="mono small">${esc(s.num||"—")}<div class="tiny muted">${esc(s.date?fmtDay(s.date,{day:"2-digit",month:"2-digit",year:"2-digit"}):"")}</div></td>
+       <td><button class="linkish" data-act="spedit" data-v="${esc(s.id)}" style="text-align:left"><b>${esc(s.company||"—")}</b></button>${s.brand?`<span class="small muted"> · ${esc(s.brand)}</span>`:""}<div class="tiny muted">${esc([s.contact,s.phone,s.email].filter(Boolean).join(" · "))}</div>${s.source==="en ligne"?`<span class="tiny" style="color:var(--royal)">demande en ligne</span>`:""}</td>
+       <td><b>${esc(spTierN(s.tier))}</b><div class="tiny muted">${esc(spPerL(spPer(s)))}</div></td><td class="tiny">${qq.lines.map(l=>esc(l.label)).join(" · ")||"—"}</td>
+       <td class="mono small" style="white-space:nowrap">${spDA(spAmount(s))} DA${s.amountOverride!==""&&s.amountOverride!=null?`<div class="tiny muted">catalogue ${spDA(qq.total)}</div>`:""}</td>
+       <td><select class="sel" data-spst="${esc(s.id)}" style="width:auto;padding:3px 6px;font-size:12px">${SP_STATUTS.map(x=>`<option${(s.status||"Reçue")===x?" selected":""}>${x}</option>`).join("")}</select></td>
+       <td class="mono small">${+s.paid?spDA(s.paid)+" DA":"—"}</td>
+       <td style="white-space:nowrap"><button class="btn subtle sm" data-act="spquote" data-v="${esc(s.id)}">⤓ Devis</button><button class="btn ghost sm" data-act="spcontract" data-v="${esc(s.id)}">⤓ Contrat</button></td></tr>`; }).join("")||`<tr><td colspan="8" class="empty">Aucun sponsor${f.st||q?" pour ce filtre":". Les demandes envoyées depuis la page publique « Sponsors » apparaissent ici"}.</td></tr>`}</tbody></table></div>`; }
+  if(S.sp.view==="catalog"){ const P4=c.periods||[];
+    const optTable=(k,kl)=>`<div class="stack" style="gap:6px"><b>${kl}</b><div class="tw" style="border:0"><table><thead><tr><th>Option</th><th>Description</th><th>Prix de base</th>${P4.map(p=>`<th>${esc(p.label)}</th>`).join("")}</tr></thead><tbody>
+      ${(c.options[k]||[]).map((o,i)=>/none$/.test(o.id)?"":`<tr><td><input class="in" data-sp="catalog.options.${k}.${i}.label" value="${esc(o.label)}" style="min-width:120px"></td><td><input class="in" data-sp="catalog.options.${k}.${i}.description" value="${esc(o.description||"")}" style="min-width:160px"></td>
+        <td><input class="in" type="number" step="1000" data-sp="catalog.options.${k}.${i}.base" value="${esc(o.base)}" style="width:110px"></td>${P4.map(p=>`<td><input class="in" type="number" step="1000" data-sp="catalog.options.${k}.${i}.prices.${p.id}" value="${esc((o.prices||{})[p.id]??"")}" style="width:105px" placeholder="${spDA(Math.round(o.base*p.coef))}"></td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+    body=`<div class="card stack" style="gap:8px"><div class="row"><b>Périodes tarifaires</b><span class="spacer"></span><span class="small muted">Période en cours : <b>${esc(cur.label||"—")}</b></span></div>
+       <div class="row" style="gap:10px;flex-wrap:wrap">${P4.map((p,i)=>`<div style="flex:1;min-width:200px;border:1px solid var(--line);border-radius:10px;padding:8px 10px${cur.id===p.id?";outline:2px solid var(--royal)":""}"><div class="tiny muted">PÉRIODE ${i+1}</div>
+         <input class="in" data-sp="catalog.periods.${i}.label" value="${esc(p.label)}" style="font-weight:600;margin:2px 0 6px"><div class="row" style="gap:4px;flex-wrap:nowrap"><input class="in" type="date" data-sp="catalog.periods.${i}.from" value="${esc(p.from)}"><input class="in" type="date" data-sp="catalog.periods.${i}.to" value="${esc(p.to)}"></div>
+         <div class="row" style="gap:6px;margin-top:6px"><span class="tiny muted">Coefficient</span><input class="in" type="number" step="0.05" data-sp="catalog.periods.${i}.coef" value="${esc(p.coef)}" style="width:80px"></div>
+         <input class="in" data-sp="catalog.periods.${i}.description" value="${esc(p.description||"")}" style="margin-top:6px" placeholder="Description"><input class="in" data-spadv="${i}" value="${esc((p.advantages||[]).join(" ; "))}" style="margin-top:6px" placeholder="Avantages, séparés par ;"></div>`).join("")}</div>
+       <label class="chk small"><input type="checkbox" data-sp="publicOpen"${d.publicOpen!==false?" checked":""}> Accepter les demandes de sponsoring en ligne (page publique « Sponsors »)</label></div>
+     <div class="card stack" style="gap:8px"><b>Paliers</b><p class="tiny muted" style="margin:0">Chaque palier est une composition d'options ; son prix suit le catalogue et la période.</p>
+       <div class="tw" style="border:0"><table><thead><tr><th>Palier</th>${P.SP_KINDS.map(([k,kl])=>`<th>${kl}</th>`).join("")}<th>Prix par période</th></tr></thead><tbody>
+       ${c.tiers.map((t,i)=>`<tr><td><input class="in" data-sp="catalog.tiers.${i}.name" value="${esc(t.name)}" style="width:110px;font-weight:600"><input class="in tiny" data-sp="catalog.tiers.${i}.description" value="${esc(t.description||"")}" style="margin-top:4px;font-size:11px"></td>
+         ${P.SP_KINDS.map(([k])=>`<td><select class="sel" data-sp="catalog.tiers.${i}.comp.${k}" style="width:auto;font-size:12px">${(c.options[k]||[]).map(o=>`<option value="${esc(o.id)}"${t.comp[k]===o.id?" selected":""}>${esc(o.label)}</option>`).join("")}</select></td>`).join("")}
+         <td class="tiny" style="white-space:nowrap">${P4.map(p=>`<div><span class="muted">${esc(p.label)}</span> <b class="mono">${spDA(P.spTierPrice(c,t.id,p.id))}</b></div>`).join("")}</td></tr>`).join("")}</tbody></table></div></div>
+     <div class="card stack" style="gap:12px">${P.SP_KINDS.map(([k,kl])=>optTable(k,kl)).join("")}
+       <p class="tiny muted" style="margin:0">Prix par période vide = prix de base × coefficient de la période (valeur grisée). ${(c.notes||[]).map(esc).join(" ")}</p></div>
+     <div class="row" style="gap:8px"><button class="btn subtle sm" data-act="spcatreset">Recharger le catalogue d'origine</button><button class="btn subtle sm" data-act="spcatjson">Importer un fichier JSON…</button><input type="file" id="sp-json" accept=".json,application/json" hidden><span class="spacer"></span><button class="btn ghost sm" data-act="spgrid">⤓ Grille tarifaire (PDF)</button><button class="btn sm" data-act="spsave">Enregistrer</button></div>`; }
+  if(S.sp.view==="contract"){ const k=d.contract;
+    body=`<div class="card stack"><div class="fgrid">${[["prefix","Préfixe des numéros de contrat"],["place","Fait à"],["signName","Signataire (Organisateur)"],["signRole","Qualité du signataire"],["orgAddress","Adresse de l'ASCo (facultatif)"],["modalites","Modalités de paiement {modalites}"]].map(([x,l])=>`<div><label class="lbl">${l}</label><input class="in" data-sp="contract.${x}" value="${esc(k[x])}"></div>`).join("")}</div>
+     ${k.articles.map((x,i)=>`<div class="stack" style="gap:4px"><div class="row" style="gap:6px"><span class="small muted" style="width:70px">Article ${i+1}</span><input class="in" data-sp="contract.articles.${i}.t" value="${esc(x.t)}"><button class="btn subtle sm" data-act="spartdel" data-v="${i}" aria-label="Supprimer l'article">✕</button></div><textarea class="ta" rows="3" data-sp="contract.articles.${i}.b">${esc(x.b)}</textarea></div>`).join("")}
      <div class="row"><button class="btn subtle sm" data-act="spartadd">+ Article</button><button class="btn subtle sm" data-act="spartreset">Rétablir le modèle d'origine</button><span class="spacer"></span><button class="btn sm" data-act="spsave">Enregistrer</button></div>
-     <p class="tiny muted" style="margin:0">Variables : {sponsor} {congres} {dates} {lieu} {ville} {palier} {montant} {montant_lettres} {superficie} {badges} {atelier} {symposium} {stand} {modalites}. {tableau} insère le tableau des contreparties.</p></div></details>`;
+     <p class="tiny muted" style="margin:0">Variables : {sponsor} {congres} {dates} {ville} {palier} {periode} {montant} {montant_lettres} {superficie} {badges} {stand} {modalites}. {tableau} insère le tableau des prestations.</p></div>`; }
+  return `<div class="row" style="flex-wrap:wrap;gap:8px"><div><span class="eyebrow">Partenaires</span><h1 class="h1">Sponsors</h1></div><span class="spacer"></span><span id="sp-dirty">${S.sp.dirty?SP_DIRTY:""}</span><a class="btn ghost sm" href="./#sponsors" target="_blank" rel="noopener">Page publique ↗</a></div>
+   <div class="kpis"><div class="kpi"><b>${L.length}</b><span>Sponsors · ${L.filter(s=>s.status==="Reçue").length} demande(s) à traiter</span></div><div class="kpi"><b>${spDA(tot)}</b><span>DA engagés (hors annulés)</span></div><div class="kpi${paid<tot?" warn":""}"><b>${spDA(paid)}</b><span>DA encaissés</span></div><div class="kpi"><b>${m2} m²</b><span>de stands · ${bdg} badges · période ${esc(cur.label||"—")}</span></div></div>
+   <div class="row" style="gap:4px;border-bottom:1px solid var(--line)">${tabs.map(([k,l])=>`<button class="btn ${S.sp.view===k?"":"subtle"} sm" data-act="spview" data-v="${k}" style="border-radius:8px 8px 0 0">${l}</button>`).join("")}</div>${body}`;
 }
-function spEdit(i){ const d=spD(), isNew=i==="", s=isNew?{id:"SP"+Date.now().toString(36),company:"",tier:(d.tiers[0]||{}).id||"",contractStatus:"brouillon",payStatus:"attente"}:d.sponsors[+i]; const e=spEff(s), t=spTier(s.tier);
+function spEdit(id){ const d=spD(), c=spC(), isNew=!id, s=isNew?{id:"SP"+Date.now().toString(36),company:"",status:"Reçue",date:new Date().toISOString().slice(0,10),tier:(c.tiers[0]||{}).id||"",sel:clone((c.tiers[0]||{}).comp||{}),amountOverride:""}:clone(d.sponsors.find(x=>x.id===id)); if(!s) return;
   const I=(k,l,o={})=>`<div${o.wide?' style="grid-column:1/-1"':""}><label class="lbl">${l}</label>${o.ta?`<textarea class="ta" rows="2" data-spe="${k}">${esc(s[k]||"")}</textarea>`:`<input class="in" data-spe="${k}" type="${o.t||"text"}" value="${esc(s[k]==null?"":s[k])}"${o.ph!=null?` placeholder="${esc(o.ph)}"`:""}>`}</div>`;
-  const Sel=(k,l,opts)=>`<div><label class="lbl">${l}</label><select class="sel" data-spe="${k}">${opts.map(([a,b])=>`<option value="${a}"${String(s[k]==null?"":s[k])===a?" selected":""}>${esc(b)}</option>`).join("")}</select></div>`;
-  const yn=k=>[["","Selon le palier ("+(t[k]?"oui":"non")+")"],["1","Oui"],["0","Non"]];
-  const sv={...s,workshop:s.workshop==null?"":s.workshop?"1":"0",symposium:s.symposium==null?"":s.symposium?"1":"0"};
-  const SelYN=(k,l)=>`<div><label class="lbl">${l}</label><select class="sel" data-spe="${k}">${yn(k).map(([a,b])=>`<option value="${a}"${sv[k]===a?" selected":""}>${esc(b)}</option>`).join("")}</select></div>`;
-  modal(`<div class="stack"><span class="eyebrow">${isNew?"Nouveau sponsor":"Sponsor"}</span>
-   <div class="card stack" style="gap:8px"><b>Société</b><div class="fgrid">${I("company","Raison sociale",{ph:"Laboratoire …"})+I("legalForm","Forme juridique",{ph:"SARL, SPA…"})+I("address","Adresse",{wide:1})+I("rc","N° RC")+I("nif","NIF")+I("rep","Représentée par")+I("repTitle","Qualité",{ph:"Directeur général"})+I("contactName","Contact (suivi)")+I("email","E-mail",{t:"email"})+I("phone","Téléphone")}</div></div>
-   <div class="card stack" style="gap:8px"><b>Conditions</b><p class="tiny muted" style="margin:0">Laissez vide pour reprendre la valeur du palier.</p><div class="fgrid">${`<div><label class="lbl">Palier</label><select class="sel" data-spe="tier">${d.tiers.map(x=>`<option value="${esc(x.id)}"${x.id===s.tier?" selected":""}>${esc(x.name)}</option>`).join("")}</select></div>`
-     +I("amount","Montant (DA)",{t:"number",ph:t.amount?spDA(t.amount):""})+I("area","Superficie du stand (m²)",{t:"number",ph:t.area||""})+I("standNo","N° / emplacement du stand")+I("badges","Nombre de badges",{t:"number",ph:t.badges||""})+SelYN("workshop","Atelier")+SelYN("symposium","Symposium")+I("extras","Autres contreparties",{ph:t.extras||"",wide:1})}</div></div>
-   <div class="card stack" style="gap:8px"><b>Suivi</b><div class="fgrid">${Sel("contractStatus","Contrat",SP_CST)+I("contractNo","N° du contrat",{ph:"attribué à la 1re génération"})+I("contractDate","Date du contrat",{t:"date"})+Sel("payStatus","Paiement",SP_PST)+I("paid","Montant encaissé (DA)",{t:"number"})+I("notes","Observations",{ta:1,wide:1})}</div></div>
-   <div class="row" style="gap:8px">${isNew?"":`<button class="btn subtle sm" data-act="spdel" data-v="${i}" style="color:var(--crit)">Supprimer</button>`}<span class="spacer"></span><button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="spesave" data-v="${isNew?"":i}" data-id="${esc(s.id)}">Enregistrer</button></div></div>`); }
-function spRead(i,id){ const d=spD(), s=i===""?{id}:clone(d.sponsors[+i]); $$("#layer [data-spe]").forEach(el=>{ const k=el.dataset.spe; let v=el.value.trim(); if(k==="workshop"||k==="symposium") s[k]=v===""?null:v==="1"; else if(el.type==="number") s[k]=v===""?"":+v; else s[k]=v; }); return s; }
-function spVars(s){ const e=spEff(s), cg=C(); return {sponsor:s.company||"",congres:cg.name||"",dates:lgCDates("fr"),lieu:cgPlace(),ville:cg.city||"Alger",palier:e.palier,montant:spDA(e.amount),montant_lettres:nombreLettres(e.amount),superficie:e.area?e.area+" m²":"—",badges:e.badges||"—",atelier:e.workshop?"oui":"non",symposium:e.symposium?"oui":"non",stand:s.standNo||"à attribuer",modalites:spD().contract.modalites||""}; }
-async function spContract(i){ const d=spD(), s=d.sponsors[+i], k=d.contract, cg=C(), e=spEff(s), V=spVars(s);
-  if(!s.contractNo){ let mx=0; d.sponsors.forEach(x=>{ const m=/(\d+)\s*$/.exec(x.contractNo||""); if(m) mx=Math.max(mx,+m[1]); }); s.contractNo=k.prefix+"/"+String(mx+1).padStart(3,"0"); if(!s.contractDate) s.contractDate=new Date().toISOString().slice(0,10); await spSave(); }
-  const pm=await getPdfMake(), im=await lgImgs(), fill=t=>t.replace(/\{([a-z_]+)\}/g,(m,x)=>x in V?V[x]:m);
-  const tab={table:{widths:[170,"*"],body:[["Palier",e.palier],["Période de sponsoring",spPhase(s.contractDate)||"—"],["Montant",e.amount?spDA(e.amount)+" DA":"—"],["Stand",(e.area?e.area+" m²":"—")+(s.standNo?" · emplacement "+s.standNo:"")],["Badges",String(e.badges||"—")],["Atelier",e.workshop?"Oui":"Non"],["Symposium",e.symposium?"Oui":"Non"],...(e.extras?[["Autres contreparties",e.extras]]:[])].map(([a,b])=>[{text:a,color:"#6A5A72",fontSize:9.5},{text:b,bold:true,fontSize:10}])},layout:{hLineColor:()=>"#E6D8E6",vLineColor:()=>"#E6D8E6",paddingTop:()=>4,paddingBottom:()=>4,paddingLeft:()=>8},margin:[20,4,20,8]};
+  const SelK=(k,l)=>`<div><label class="lbl">${l}</label><select class="sel" data-spsel="${k}">${(c.options[k]||[]).map(o=>`<option value="${esc(o.id)}"${(s.sel||{})[k]===o.id?" selected":""}>${esc(o.label)}</option>`).join("")}</select></div>`;
+  modal(`<div class="stack" id="sp-edit" data-id="${esc(s.id)}" data-new="${isNew?1:""}"><span class="eyebrow">${isNew?"Nouveau sponsor":"Sponsor "+esc(s.num||"")}${s.source==="en ligne"?" · demande en ligne":""}</span>
+   <div class="card stack" style="gap:8px"><b>Prestations</b><div class="fgrid">
+     <div><label class="lbl">Palier</label><select class="sel" data-spe="tier"><option value="">Sur mesure</option>${c.tiers.map(t=>`<option value="${esc(t.id)}"${s.tier===t.id?" selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
+     <div><label class="lbl">Période tarifaire</label><select class="sel" data-spe="period"><option value="">Selon la date de la demande</option>${c.periods.map(p=>`<option value="${esc(p.id)}"${s.period===p.id?" selected":""}>${esc(p.label)} (×${p.coef})</option>`).join("")}</select></div>
+     ${P.SP_KINDS.map(([k,kl])=>SelK(k,kl)).join("")}
+     ${I("emplacements","Emplacement(s) du stand",{ph:"ex. S4"})}${I("amountOverride","Montant convenu (DA)",{t:"number",ph:"vide = prix du catalogue"})}</div>
+     <div id="sp-quote" class="small"></div></div>
+   <div class="card stack" style="gap:8px"><b>Entreprise</b><div class="fgrid">${I("company","Raison sociale")+I("brand","Marque")+I("legalForm","Forme juridique",{ph:"SARL, SPA…"})+I("secteur","Secteur d'activité")+I("address","Adresse",{wide:1})+I("site","Site web")+I("nif","NIF")+I("rc","N° RC")+I("contact","Personne à contacter")+I("fonction","Fonction")+I("phone","Téléphone")+I("email","E-mail",{t:"email"})+I("rep","Représentant légal (contrat)")+I("repTitle","Qualité",{ph:"Directeur général"})+I("publicCible","Public cible",{wide:1})+I("themes","Thèmes / produits mis en avant",{ta:1,wide:1})}</div></div>
+   <div class="card stack" style="gap:8px"><b>Suivi</b><div class="fgrid"><div><label class="lbl">Statut</label><select class="sel" data-spe="status">${SP_STATUTS.map(x=>`<option${(s.status||"Reçue")===x?" selected":""}>${x}</option>`).join("")}</select></div>${I("date","Date de la demande",{t:"date"})+I("paid","Montant encaissé (DA)",{t:"number"})+I("contractNo","N° du contrat",{ph:"attribué à la 1re génération"})+I("contractDate","Date du contrat",{t:"date"})+I("notes","Observations",{ta:1,wide:1})}</div></div>
+   <div class="row" style="gap:8px">${isNew?"":`<button class="btn subtle sm" data-act="spdel" data-v="${esc(s.id)}" style="color:var(--crit)">Supprimer</button>`}<span class="spacer"></span><button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="spesave">Enregistrer</button></div></div>`);
+  spQuoteLive(); }
+function spRead(){ const box=$("#sp-edit"), d=spD(), id=box.dataset.id, base=box.dataset.new?{id}:clone(d.sponsors.find(x=>x.id===id)||{id}); base.sel=Object.assign({},base.sel||{});
+  $$("#layer [data-spe]").forEach(el=>{ const k=el.dataset.spe, v=el.value.trim(); base[k]=el.type==="number"?(v===""?"":+v):v; }); $$("#layer [data-spsel]").forEach(el=>base.sel[el.dataset.spsel]=el.value); return base; }
+function spQuoteLive(){ const el=$("#sp-quote"); if(!el) return; const s=spRead(), q=spQ(s);
+  el.innerHTML=`<table style="width:100%;font-size:12.5px">${q.lines.map(l=>`<tr><td class="muted">${esc(l.kindLabel)}</td><td>${esc(l.label)}</td><td class="mono" style="text-align:right">${spDA(l.price)} DA</td></tr>`).join("")}
+    <tr><td colspan="2"><b>Total catalogue · ${esc(spPerL(spPer(s)))}</b></td><td class="mono" style="text-align:right"><b>${spDA(q.total)} DA</b></td></tr>${s.amountOverride!==""?`<tr><td colspan="2">Montant convenu</td><td class="mono" style="text-align:right"><b>${spDA(s.amountOverride)} DA</b></td></tr>`:""}</table>`; }
+function spVars(s){ const cg=C(), q=spQ(s), amt=spAmount(s); return {sponsor:s.company||"",congres:cg.name||"",dates:lgCDates("fr"),lieu:cgPlace(),ville:cg.city||"Alger",palier:spTierN(s.tier),periode:spPerL(spPer(s)),montant:spDA(amt),montant_lettres:nombreLettres(amt),superficie:q.m2?q.m2+" m²":"—",badges:q.badges||"—",stand:s.emplacements||"à attribuer",modalites:spD().contract.modalites||""}; }
+function spLinesTable(s){ const q=spQ(s), amt=spAmount(s), body=[[{text:"Prestation",bold:true,color:"#fff",fillColor:BRD,fontSize:9},{text:"Détail",bold:true,color:"#fff",fillColor:BRD,fontSize:9},{text:"Montant (DA)",bold:true,color:"#fff",fillColor:BRD,fontSize:9,alignment:"right"}]];
+  q.lines.forEach(l=>body.push([{text:l.kindLabel,fontSize:9.5,color:"#6A5A72"},{text:l.label+(l.kind==="surface"&&s.emplacements?" · emplacement "+s.emplacements:""),fontSize:10,bold:true},{text:spDA(l.price),fontSize:10,alignment:"right"}]));
+  body.push([{text:"Total (palier "+spTierN(s.tier)+", période "+spPerL(spPer(s))+")",colSpan:2,bold:true,fontSize:10},{},{text:spDA(q.total),bold:true,fontSize:10,alignment:"right"}]);
+  if(amt!==q.total) body.push([{text:"Montant convenu",colSpan:2,bold:true,fontSize:10,color:BRD},{},{text:spDA(amt),bold:true,fontSize:10.5,color:BRD,alignment:"right"}]);
+  return {table:{headerRows:1,widths:[110,"*",90],body},layout:{hLineColor:()=>"#E6D8E6",vLineColor:()=>"#E6D8E6",paddingTop:()=>4,paddingBottom:()=>4,paddingLeft:()=>6},margin:[0,4,0,8]}; }
+async function spEnsureNo(s){ if(s.contractNo) return; const d=spD(); let mx=0; d.sponsors.forEach(x=>{ const m=/(\d+)\s*$/.exec(x.contractNo||""); if(m) mx=Math.max(mx,+m[1]); }); s.contractNo=d.contract.prefix+"/"+String(mx+1).padStart(3,"0"); if(!s.contractDate) s.contractDate=new Date().toISOString().slice(0,10); await spPutRec(s); }
+const spFile=(p,s)=>(p+" "+s.company).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"_")+".pdf";
+async function spContract(id){ const d=spD(), s=d.sponsors.find(x=>x.id===id), k=d.contract, cg=C(); await spEnsureNo(s); const V=spVars(s);
+  const pm=await getPdfMake(), im=await lgImgs(), fill=t=>t.replace(/\{([a-z_]+)\}/g,(m,x)=>x in V?V[x]:m), tab=spLinesTable(s);
   const party=[s.company+(s.legalForm?", "+s.legalForm:""),s.address,[s.rc?"RC "+s.rc:"",s.nif?"NIF "+s.nif:""].filter(Boolean).join(" · "),s.rep?"représentée par "+s.rep+(s.repTitle?", "+s.repTitle:""):""].filter(Boolean).join("\n");
-  const content=[...lgHead(),{text:"CONTRAT DE SPONSORING",fontSize:18,bold:true,color:BRD,alignment:"center"},{text:[cg.name,lgCDates("fr"),cgPlace()].filter(Boolean).join(" · "),fontSize:9,color:"#6A5A72",alignment:"center",margin:[0,2,0,4]},{text:"Contrat n° "+s.contractNo,fontSize:9,alignment:"center",bold:true,margin:[0,0,0,14]},
-    {text:"Entre les soussignés :",bold:true,margin:[0,0,0,6]},{text:[{text:"La Société Algérienne de Cosmétologie",bold:true},k.orgAddress?", "+k.orgAddress:"",", représentée par "+k.signName+", "+k.signRole+", ci-après « l'Organisateur »,"],margin:[12,0,0,6],fontSize:10},
-    {text:"et",margin:[12,0,0,6]},{text:[{text:party,bold:false},"\nci-après « le Sponsor »."],margin:[12,0,0,12],fontSize:10},{text:"Il a été convenu ce qui suit :",bold:true,margin:[0,0,0,8]}];
-  k.articles.forEach((a,n)=>{ content.push({text:"Article "+(n+1)+" — "+a.t,bold:true,color:BRD,fontSize:10.5,margin:[0,6,0,3]}); String(a.b||"").split("\n").forEach(par=>{ if(par.trim()==="{tableau}"){ content.push(tab); return; } const parts=par.split("{tableau}"); parts.forEach((x,j)=>{ if(x.trim()) content.push({text:fill(x.trim()),fontSize:10,lineHeight:1.2,alignment:"justify",margin:[0,0,0,4]}); if(j<parts.length-1) content.push(tab); }); }); });
+  const content=[...lgHead(),{text:"CONTRAT DE SPONSORING",fontSize:18,bold:true,color:BRD,alignment:"center"},{text:[cg.name,lgCDates("fr"),cgPlace()].filter(Boolean).join(" · "),fontSize:9,color:"#6A5A72",alignment:"center",margin:[0,2,0,4]},{text:"Contrat n° "+s.contractNo+(s.num?"  ·  demande "+s.num:""),fontSize:9,alignment:"center",bold:true,margin:[0,0,0,14]},
+    {text:"Entre les soussignés :",bold:true,margin:[0,0,0,6]},{text:[{text:"La Société Algérienne de Cosmétologie (ASCo)",bold:true},k.orgAddress?", "+k.orgAddress:"",", représentée par "+k.signName+", "+k.signRole+", ci-après « l'Organisateur »,"],margin:[12,0,0,6],fontSize:10},
+    {text:"et",margin:[12,0,0,6]},{text:[party,"\nci-après « le Sponsor »."],margin:[12,0,0,12],fontSize:10},{text:"Il a été convenu ce qui suit :",bold:true,margin:[0,0,0,8]}];
+  k.articles.forEach((a,n)=>{ content.push({text:"Article "+(n+1)+" — "+a.t,bold:true,color:BRD,fontSize:10.5,margin:[0,6,0,3]}); String(a.b||"").split("\n").forEach(par=>{ const parts=par.split("{tableau}"); parts.forEach((x,j)=>{ if(x.trim()) content.push({text:fill(x.trim()),fontSize:10,lineHeight:1.2,alignment:"justify",margin:[0,0,0,4]}); if(j<parts.length-1) content.push(tab); }); }); });
   content.push({text:`Fait à ${k.place||"Alger"}, le ${lgDate(s.contractDate||new Date().toISOString().slice(0,10))}, en deux exemplaires originaux.`,margin:[0,14,0,12],fontSize:10},
-    {columns:[{stack:[{text:"Pour l'Organisateur",bold:true,alignment:"center"},{text:k.signName,alignment:"center",color:BRD,margin:[0,3,0,0]},{text:k.signRole,fontSize:8,color:"#6A5A72",alignment:"center"},{text:"Signature et cachet",fontSize:8,color:"#8A7C92",alignment:"center",margin:[0,40,0,0]}]},{stack:[{text:"Pour le Sponsor",bold:true,alignment:"center"},{text:s.rep||s.company,alignment:"center",color:BRD,margin:[0,3,0,0]},{text:s.repTitle||"",fontSize:8,color:"#6A5A72",alignment:"center"},{text:"« Lu et approuvé », signature et cachet",fontSize:8,color:"#8A7C92",alignment:"center",margin:[0,40,0,0]}]}],unbreakable:true});
-  pm.createPdf({pageSize:"A4",pageMargins:[40,34,40,40],images:im,content,footer:(cur,tot)=>({columns:[{text:"Contrat n° "+s.contractNo+" · "+s.company,fontSize:7,color:"#8A7C92"},{text:"Paraphes : ……… / ………      page "+cur+"/"+tot,fontSize:7,color:"#8A7C92",alignment:"right"}],margin:[40,10,40,0]}),defaultStyle:{fontSize:10,color:"#1C0F23"},info:{title:"Contrat de sponsoring – "+s.company,author:"Société Algérienne de Cosmétologie"}})
-    .download(("Contrat sponsoring "+s.company).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9]+/g,"_")+".pdf"); }
-async function spGridPdf(){ const d=spD(), pm=await getPdfMake(), im=await lgImgs(), cg=C(), T=d.tiers;
-  const rows=[["Montant",...T.map(t=>t.amount?spDA(t.amount)+" DA":"—")],["Stand",...T.map(t=>t.area?t.area+" m²":"—")],["Badges",...T.map(t=>String(t.badges||"—"))],["Atelier",...T.map(t=>t.workshop?"✓ Oui":"Non")],["Symposium",...T.map(t=>t.symposium?"✓ Oui":"Non")],["Autres contreparties",...T.map(t=>t.extras||"—")]];
-  pm.createPdf({pageSize:"A4",pageOrientation:"landscape",pageMargins:[34,30,34,34],images:im,content:[{columns:[{image:"cn",fit:[110,50]},{stack:[{text:"Conditions de sponsoring",fontSize:20,bold:true,color:BRD},{text:[cg.name,lgCDates("fr"),cgPlace()].filter(Boolean).join(" · "),fontSize:9,color:"#6A5A72"}],margin:[14,6,0,0]},{image:"fapb",fit:[170,34],width:170,margin:[0,10,0,0]}],margin:[0,0,0,18]},
-    {table:{headerRows:1,widths:[130,...T.map(()=>"*")],body:[[{text:"",fillColor:null},...T.map(t=>({text:t.name,bold:true,fontSize:13,color:"#fff",fillColor:BRD,alignment:"center"}))],...rows.map((r,i)=>r.map((c,j)=>({text:c,fontSize:j?10.5:9.5,bold:!j,color:j?"#1C0F23":"#6A5A72",alignment:j?"center":"left",fillColor:i%2?"#FAF4F9":null})))]},layout:{hLineColor:()=>"#E6D8E6",vLineColor:()=>"#E6D8E6",paddingTop:()=>7,paddingBottom:()=>7}},
-    {text:"Pour tout renseignement : comité d'organisation du congrès.",fontSize:8.5,color:"#6A5A72",margin:[0,14,0,0]}],info:{title:"Conditions de sponsoring"}}).download("Conditions_sponsoring_ICC2027.pdf"); }
-function spSetPath(path,val){ const k=path.split("."), last=k.pop(); let o=spD(); k.forEach(x=>o=o[x]); o[last]=val; S.sp.dirty=true; }
+    {columns:[{stack:[{text:"Pour l'Organisateur",bold:true,alignment:"center"},{text:k.signName,alignment:"center",color:BRD,margin:[0,3,0,0]},{text:k.signRole,fontSize:8,color:"#6A5A72",alignment:"center"},{text:"Signature et cachet",fontSize:8,color:"#8A7C92",alignment:"center",margin:[0,40,0,0]}]},{stack:[{text:"Pour le Sponsor",bold:true,alignment:"center"},{text:s.rep||s.contact||s.company,alignment:"center",color:BRD,margin:[0,3,0,0]},{text:s.repTitle||s.fonction||"",fontSize:8,color:"#6A5A72",alignment:"center"},{text:"« Lu et approuvé », signature et cachet",fontSize:8,color:"#8A7C92",alignment:"center",margin:[0,40,0,0]}]}],unbreakable:true});
+  pm.createPdf({pageSize:"A4",pageMargins:[40,34,40,40],images:im,content,footer:(cur,tot)=>({columns:[{text:"Contrat n° "+s.contractNo+" · "+s.company,fontSize:7,color:"#8A7C92"},{text:"Paraphes : ……… / ………      page "+cur+"/"+tot,fontSize:7,color:"#8A7C92",alignment:"right"}],margin:[40,10,40,0]}),defaultStyle:{fontSize:10,color:"#1C0F23"},info:{title:"Contrat de sponsoring – "+s.company,author:"Société Algérienne de Cosmétologie"}}).download(spFile("Contrat sponsoring",s)); }
+async function spQuotePdf(id){ const s=spD().sponsors.find(x=>x.id===id), cg=C(), pm=await getPdfMake(), im=await lgImgs(), per=(spC().periods||[]).find(p=>p.id===spPer(s))||{};
+  const content=[...lgHead(),{columns:[{stack:[{text:"DEVIS DE SPONSORING",fontSize:17,bold:true,color:BRD},{text:[cg.name,lgCDates("fr"),cgPlace()].filter(Boolean).join(" · "),fontSize:9,color:"#6A5A72"}]},{stack:[{text:"Demande "+(s.num||"—"),bold:true,alignment:"right"},{text:"Établi le "+lgDate(new Date().toISOString().slice(0,10)),fontSize:9,alignment:"right",color:"#6A5A72"}]}],margin:[0,0,0,14]},
+    {text:[{text:"À l'attention de : ",color:"#6A5A72"},{text:[s.company,s.brand?" ("+s.brand+")":""].join(""),bold:true}],fontSize:10.5},{text:[s.contact,s.fonction].filter(Boolean).join(", ")+(s.email?"  ·  "+s.email:"")+(s.phone?"  ·  "+s.phone:""),fontSize:9.5,margin:[0,2,0,12],color:"#2E1A3D"},
+    {text:"Palier : "+spTierN(s.tier)+"   ·   Période tarifaire : "+(per.label||"—")+(per.from?" ("+lgDate(per.from)+" – "+lgDate(per.to)+")":""),bold:true,color:BRD,margin:[0,0,0,4]},spLinesTable(s),
+    ...(per.advantages&&per.advantages.length?[{text:"Avantages de la période : "+per.advantages.join(" · "),fontSize:9,color:"#6A5A72",margin:[0,0,0,8]}]:[]),
+    {text:"Montants en dinars algériens. Devis valable pendant la période tarifaire indiquée, sous réserve de disponibilité des emplacements. La réservation est confirmée à la signature du contrat de sponsoring.",fontSize:8.5,color:"#6A5A72",margin:[0,8,0,0]}];
+  pm.createPdf({pageSize:"A4",pageMargins:[40,34,40,40],images:im,content,footer:lgFoot(lgCfg(),cg),defaultStyle:{fontSize:10,color:"#1C0F23"},info:{title:"Devis de sponsoring – "+s.company}}).download(spFile("Devis sponsoring",s)); }
+async function spGridPdf(){ const c=spC(), pm=await getPdfMake(), im=await lgImgs(), cg=C(), T=c.tiers, P4=c.periods;
+  const hdr=t=>({columns:[{image:"cn",fit:[110,50]},{stack:[{text:t,fontSize:19,bold:true,color:BRD},{text:[cg.name,lgCDates("fr"),cgPlace()].filter(Boolean).join(" · "),fontSize:9,color:"#6A5A72"}],margin:[14,6,0,0]},{image:"fapb",fit:[170,34],width:170,margin:[0,10,0,0]}],margin:[0,0,0,14]});
+  const cell=(x,j,i,b)=>({text:x,fontSize:j?10:9.5,bold:!j||b,color:j?"#1C0F23":"#6A5A72",alignment:j?"center":"left",fillColor:i%2?"#FAF4F9":null});
+  const rows=P.SP_KINDS.map(([k,kl])=>[kl,...T.map(t=>(P.spOpt(c,k,t.comp[k])||{}).label||"—")]).map(r=>r.map(x=>/^Aucun/.test(x)?"—":x));
+  const prices=P4.map(p=>[p.label+(p.coef!==1?" (+"+Math.round((p.coef-1)*100)+" %)":""),...T.map(t=>spDA(P.spTierPrice(c,t.id,p.id))+" DA")]);
+  const content=[hdr("Paliers de sponsoring"),{table:{headerRows:1,widths:[120,...T.map(()=>"*")],body:[[{text:""},...T.map(t=>({text:t.name,bold:true,fontSize:12,color:"#fff",fillColor:BRD,alignment:"center"}))],...rows.map((r,i)=>r.map((x,j)=>cell(x,j,i))),[{text:"Prix par période",colSpan:T.length+1,bold:true,color:BRD,fontSize:10,margin:[0,4,0,0]},...T.map(()=>({}))],...prices.map((r,i)=>r.map((x,j)=>cell(x,j,i,true)))]},layout:{hLineColor:()=>"#E6D8E6",vLineColor:()=>"#E6D8E6",paddingTop:()=>6,paddingBottom:()=>6}},
+    {text:P4.map(p=>p.label+" : du "+lgDate(p.from)+" au "+lgDate(p.to)).join("   ·   "),fontSize:8.5,color:"#6A5A72",margin:[0,10,0,0]},{text:"",pageBreak:"after"},hdr("Options à la carte")];
+  P.SP_KINDS.forEach(([k,kl])=>{ const O=(c.options[k]||[]).filter(o=>!/none$/.test(o.id)); if(!O.length) return; content.push({text:kl,bold:true,color:BRD,fontSize:11,margin:[0,6,0,4]},{table:{headerRows:1,widths:[150,"*",...P4.map(()=>78)],body:[[{text:"Option",bold:true,fontSize:9},{text:"Description",bold:true,fontSize:9},...P4.map(p=>({text:p.label,bold:true,fontSize:9,alignment:"right"}))],...O.map((o,i)=>[{text:o.label,fontSize:9.5,bold:true,fillColor:i%2?"#FAF4F9":null},{text:o.description||"",fontSize:8.5,color:"#6A5A72",fillColor:i%2?"#FAF4F9":null},...P4.map(p=>({text:spDA(P.spOptPrice(c,k,o.id,p.id)),fontSize:9.5,alignment:"right",fillColor:i%2?"#FAF4F9":null}))])]},layout:{hLineColor:()=>"#E6D8E6",vLineColor:()=>"#E6D8E6",paddingTop:()=>3,paddingBottom:()=>3}}); });
+  pm.createPdf({pageSize:"A4",pageOrientation:"landscape",pageMargins:[34,30,34,34],images:im,content,info:{title:"Grille tarifaire de sponsoring"}}).download("Grille_sponsoring_ICC2027.pdf"); }
+function spImportJson(J){ const c=P.spCat(spD().catalog);
+  if(J.catalog&&J.catalog.periods){ spD().catalog=J.catalog; return "catalogue"; }
+  if(!J.periodes||!J.options) throw new Error("Fichier non reconnu : export de la plateforme de sponsoring attendu.");
+  const km={surfaces:"surface",logo:"logo",symposium:"symposium",atelier:"atelier",smart_badges:"badges"};
+  c.periods=J.periodes.map(p=>({id:p.id,label:p.label,from:p.date_debut,to:p.date_fin,coef:+p.coefficient||1,description:p.description||"",advantages:p.avantages||[]}));
+  Object.entries(J.options).forEach(([k,L])=>{ const kk=km[k]; if(!kk) return; const none=(c.options[kk]||[]).find(o=>/none$/.test(o.id)); const arr=L.map(o=>{ const x={id:o.id,label:o.label,description:o.description||"",base:+o.prix_base_da||0,prices:o.prix_par_periode_da||{}}; if(o.prix_initial_da) x.initial=o.prix_initial_da; if(kk==="surface") x.m2=o.surface_m2; if(kk==="badges") x.n=parseInt(o.label,10)||0; return x; });
+    c.options[kk]=none&&!arr.some(o=>/none$/.test(o.id))?[none,...arr]:arr; });
+  if(J.paliers) c.tiers=J.paliers.map(t=>({id:t.id,name:t.nom,description:t.description||"",comp:{surface:t.composition.surface,logo:t.composition.logo,symposium:t.composition.symposium,atelier:t.composition.atelier,badges:t.composition.smart_badges}}));
+  if(J.meta&&J.meta.notes) c.notes=J.meta.notes;
+  spD().catalog=c; const n=(J.sponsors&&J.sponsors.donnees||[]).length; return "catalogue"+(n?" (et "+n+" sponsor(s) à importer)":""); }
+async function spImportSponsors(J){ const L=(J.sponsors&&J.sponsors.donnees)||[], c=spC(), opt=(k,v)=>{ const O=c.options[k]||[]; const x=O.find(o=>o.id===v||o.label===v||(v&&o.id===v.id)); return x?x.id:(O[0]||{}).id; }; let n=0;
+  for(const x of L){ const s={id:"SP"+Date.now().toString(36)+n,num:x._num?String(x._num):"",status:SP_STATUTS.includes(x._statut)?x._statut:"Reçue",date:String(x._date||x.timestamp||"").slice(0,10)||new Date().toISOString().slice(0,10),period:x.periode&&x.periode.id||x.periode||"",
+      sel:{surface:opt("surface",x.stand),logo:opt("logo",x.logo),symposium:opt("symposium",x.symposium),atelier:opt("atelier",x.atelier),badges:opt("badges",x.badges)},amountOverride:x.totalFinal||"",company:x.entreprise||"",brand:x.marque||"",contact:x.contact||"",fonction:x.fonction||"",phone:x.telephone||"",email:x.email||"",address:x.adresse||"",site:x.site||"",secteur:x.secteur||"",nif:x.nif||"",themes:Array.isArray(x.themes)?x.themes.join(", "):(x.themes||""),publicCible:Array.isArray(x.public_cible)?x.public_cible.join(", "):(x.public_cible||""),emplacements:Array.isArray(x.emplacements)?x.emplacements.join(", "):(x.emplacements||""),notes:x.notes||"",source:"import",tier:""};
+    if(!s.company) continue; await spPutRec(s); n++; } return n; }
+async function spXlsx(){ const X=await loadXlsx(), wb=X.utils.book_new(), L=spD().sponsors.slice().sort((a,b)=>String(a.num).localeCompare(String(b.num)));
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["N°","Date","Statut","Entreprise","Marque","Contact","Fonction","Téléphone","E-mail","Palier","Période","Stand","Logo","Symposium","Atelier","Badges","Emplacement","Total catalogue (DA)","Montant convenu (DA)","Encaissé (DA)","N° contrat","Secteur","NIF","Public cible","Thèmes","Notes"],
+    ...L.map(s=>{ const q=spQ(s), g=k=>(q.lines.find(l=>l.kind===k)||{}).label||""; return [s.num,s.date,s.status,s.company,s.brand,s.contact,s.fonction,s.phone,s.email,spTierN(s.tier),spPerL(spPer(s)),g("surface"),g("logo"),g("symposium"),g("atelier"),g("badges"),s.emplacements||"",q.total,s.amountOverride===""||s.amountOverride==null?"":+s.amountOverride,+s.paid||"",s.contractNo||"",s.secteur||"",s.nif||"",s.publicCible||"",s.themes||"",s.notes||""]; })]),"Sponsors");
+  X.writeFile(wb,"Sponsors_ICC2027.xlsx"); }
 async function spAct(a,v,t){ const d=spD();
+  if(a==="spview"){ S.sp.view=v; render(); return; }
   if(a==="spsave"){ try{ await spSave("Sponsoring enregistré."); render(); }catch(e){ toast(e.message); } return; }
-  if(a==="sptieradd"){ d.tiers.push({id:"T"+Date.now().toString(36),name:"Nouveau palier",amount:"",area:"",badges:"",workshop:false,symposium:false,extras:""}); S.sp.dirty=true; render(); return; }
-  if(a==="sptierdel"){ const x=d.tiers[+v]; if(d.sponsors.some(s=>s.tier===x.id)) return toast("Des sponsors sont rattachés à ce palier : changez d'abord leur palier."); d.tiers.splice(+v,1); S.sp.dirty=true; render(); return; }
+  if(a==="spcatreset"){ if(!confirm("Remplacer le catalogue (périodes, options, paliers) par celui d'origine ?")) return; d.catalog=P.spCat(); S.sp.dirty=true; render(); return; }
+  if(a==="spcatjson"){ const f=$("#sp-json"); f.value=""; f.onchange=async()=>{ const file=f.files[0]; if(!file) return; try{ const J=JSON.parse(await file.text()); const what=spImportJson(J); S.sp.dirty=true;
+      const n=(J.sponsors&&J.sponsors.donnees||[]).length; if(n&&confirm(n+" sponsor(s) dans le fichier : les importer aussi ?")){ const k=await spImportSponsors(J); toast(k+" sponsor(s) importé(s).",5000); }
+      await spSave("Import : "+what+" enregistré."); render(); }catch(e){ toast(e.message,7000); } }; f.click(); return; }
   if(a==="spartadd"){ d.contract.articles.push({t:"Nouvel article",b:""}); S.sp.dirty=true; render(); return; }
   if(a==="spartdel"){ if(!confirm("Supprimer cet article du modèle ?")) return; d.contract.articles.splice(+v,1); S.sp.dirty=true; render(); return; }
-  if(a==="spartreset"){ if(!confirm("Rétablir les articles et les modalités du modèle d'origine ?")) return; const def=SP_DEF().contract; d.contract.articles=def.articles; d.contract.modalites=def.modalites; S.sp.dirty=true; render(); return; }
+  if(a==="spartreset"){ if(!confirm("Rétablir les articles et les modalités du modèle d'origine ?")) return; const def=SP_CONTRACT_DEF(); d.contract.articles=def.articles; d.contract.modalites=def.modalites; S.sp.dirty=true; render(); return; }
   if(a==="spedit") return spEdit(v);
-  if(a==="spesave"){ const s=spRead(v,t.dataset.id); if(!s.company) return toast("Indiquez la raison sociale."); if(v==="") d.sponsors.push(s); else d.sponsors[+v]=s; d.sponsors.sort((x,y)=>String(x.company).localeCompare(y.company,"fr")); t.disabled=true; try{ await spSave("Sponsor enregistré."); closeAll(); render(); }catch(e){ toast(e.message); t.disabled=false; } return; }
-  if(a==="spdel"){ if(!confirm("Supprimer ce sponsor ?")) return; d.sponsors.splice(+v,1); try{ await spSave("Sponsor supprimé."); closeAll(); render(); }catch(e){ toast(e.message); } return; }
-  if(a==="spimpsym"){ const L=[...new Set(sessionsActive().filter(s=>s.type==="symposium"&&s.sponsor&&s.sponsor.company).map(s=>s.sponsor.company.trim()))].filter(n=>!d.sponsors.some(x=>x.company.trim().toLowerCase()===n.toLowerCase()));
-    const top=d.tiers.find(x=>x.symposium)||d.tiers[0]||{}; L.forEach((n,i)=>d.sponsors.push({id:"SP"+Date.now().toString(36)+i,company:n,tier:top.id||"",symposium:true,contractStatus:"brouillon",payStatus:"attente"})); d.sponsors.sort((x,y)=>String(x.company).localeCompare(y.company,"fr"));
-    try{ await spSave(L.length+" laboratoire(s) ajouté(s) — vérifiez leur palier."); render(); }catch(e){ toast(e.message); } return; }
-  if(a==="spcontract"||a==="spgrid"){ if(S.sp.dirty){ try{ await spSave(); }catch(e){ return toast(e.message); } } const old=t.textContent; t.disabled=true; t.textContent="Génération…"; try{ if(a==="spgrid") await spGridPdf(); else { await spContract(v); render(); } }catch(e){ toast(e.message,7000); } t.disabled=false; t.textContent=old; return; }
+  if(a==="spesave"){ const s=spRead(); if(!s.company) return toast("Indiquez la raison sociale."); s.total=spQ(s).total; t.disabled=true; try{ await spPutRec(s); toast("Sponsor enregistré."); closeAll(); render(); }catch(e){ toast(e.message); t.disabled=false; } return; }
+  if(a==="spdel"){ if(!confirm("Supprimer ce sponsor ?")) return; try{ await api.sponDel(v); d.sponsors=d.sponsors.filter(x=>x.id!==v); toast("Sponsor supprimé."); closeAll(); render(); }catch(e){ toast(e.message); } return; }
+  if(a==="spxlsx"){ try{ await spXlsx(); }catch(e){ toast(e.message); } return; }
+  if(a==="spcontract"||a==="spgrid"||a==="spquote"){ if(S.sp.dirty){ try{ await spSave(); }catch(e){ return toast(e.message); } } const old=t.textContent; t.disabled=true; t.textContent="Génération…";
+    try{ if(a==="spgrid") await spGridPdf(); else if(a==="spquote") await spQuotePdf(v); else { await spContract(v); render(); } }catch(e){ toast(e.message,7000); } t.disabled=false; t.textContent=old; return; }
+}
+/* ---- Page publique « Devenir sponsor » ---- */
+function viewSponsorPublic(){ const st=S.spp=S.spp||{};
+  if(!st.data&&!st.loading){ st.loading=true; api.sponCatalog().then(x=>{ st.data=x; st.loading=false; const c=x.catalog; const t=c.tiers[Math.min(2,c.tiers.length-1)]; st.tier=t?t.id:""; st.sel=clone(t?t.comp:{}); st.f=st.f||{}; render(); }).catch(e=>{ st.loading=false; st.err=e.message; render(); }); }
+  if(!st.data) return `<div class="wrap" style="max-width:980px;padding:24px 16px"><p class="muted">${st.err?esc(st.err):"Chargement…"}</p></div>`;
+  const X=st.data, c=X.catalog, cur=c.periods.find(p=>p.id===X.current)||c.periods[0]||{}, q=P.spQuote(c,st.sel,cur.id);
+  if(st.done) return `<div class="wrap" style="max-width:760px;padding:24px 16px"><div class="card stack" style="text-align:center;padding:30px"><span class="eyebrow">ICC 2027 · Sponsoring</span><h1 class="h1">Demande envoyée</h1>
+      <p>Numéro de demande : <b class="mono">${esc(st.done.num)}</b></p><p>Total estimé : <b>${spDA(st.done.total)} DA</b> · période ${esc(st.done.period)}</p>
+      <p class="small muted">Un membre du comité d'organisation vous contactera pour confirmer la disponibilité et établir le contrat.${st.done.mailSent?" Un récapitulatif vous a été envoyé par e-mail.":""}</p>
+      <div><button class="btn ghost" data-act="sppnew">Nouvelle demande</button></div></div></div>`;
+  const F=st.f||{}, I=(k,l,o={})=>`<div${o.wide?' style="grid-column:1/-1"':""}><label class="lbl">${l}${o.req?' <span style="color:var(--crit)">*</span>':""}</label>${o.ta?`<textarea class="ta" rows="${o.rows||2}" data-spp="${k}">${esc(F[k]||"")}</textarea>`:`<input class="in" data-spp="${k}" type="${o.t||"text"}" value="${esc(F[k]||"")}"${o.ph?` placeholder="${esc(o.ph)}"`:""}>`}</div>`;
+  return `<div class="wrap" style="max-width:1080px;padding:20px 16px 40px">
+   <div class="card" style="background:var(--banner);color:#fff;border:0;padding:26px 28px"><span class="eyebrow" style="color:var(--gold)">Partenariats · ICC 2027</span><h1 class="h1" style="color:#fff;margin:4px 0">Devenir sponsor</h1>
+     <p style="margin:0;opacity:.9">${esc(X.congress.name||"")} — ${esc(attDates(X.congress.days))}, ${esc(X.congress.city||"Alger")}. Composez votre visibilité : choisissez un palier ou des options à la carte, puis envoyez votre demande.</p></div>
+   <h2 class="h2" style="margin:22px 0 8px">Périodes tarifaires</h2>
+   <div class="row" style="gap:10px;flex-wrap:wrap">${c.periods.map(p=>`<div class="card" style="flex:1;min-width:200px;padding:12px 14px${p.id===cur.id?";outline:2px solid var(--royal)":";opacity:.8"}"><div class="row"><b>${esc(p.label)}</b><span class="spacer"></span>${p.id===cur.id?`<span class="pill st-publie">En cours</span>`:""}</div>
+     <div class="tiny muted">${esc(lgDate(p.from))} – ${esc(lgDate(p.to))}</div><div class="small" style="margin-top:6px">${(p.advantages||[]).map(a=>`<span>${esc(a)}</span>`).join(" · ")}</div></div>`).join("")}</div>
+   <h2 class="h2" style="margin:22px 0 8px">Paliers</h2>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${c.tiers.map(t=>{ const tq=P.spQuote(c,t.comp,cur.id); return `<button class="card" data-act="spptier" data-v="${esc(t.id)}" style="text-align:left;cursor:pointer;padding:14px${st.tier===t.id?";outline:2px solid var(--royal);background:var(--soft)":""}">
+     <div style="font:700 17px var(--f-display);color:var(--royal)">${esc(t.name)}</div><div class="tiny muted" style="min-height:30px">${esc(t.description||"")}</div>
+     <ul class="small" style="margin:8px 0;padding-left:16px">${tq.lines.map(l=>`<li>${esc(l.label)}</li>`).join("")}</ul><div style="font:700 16px var(--f-display)">${spDA(tq.total)} DA</div><div class="tiny muted">${esc(cur.label||"")}</div></button>`; }).join("")}
+     <button class="card" data-act="spptier" data-v="" style="text-align:left;cursor:pointer;padding:14px${!st.tier?";outline:2px solid var(--royal);background:var(--soft)":""}"><div style="font:700 17px var(--f-display);color:var(--royal)">Sur mesure</div><div class="tiny muted">Composez librement vos options ci-dessous.</div></button></div>
+   <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:18px" class="spp-grid">
+    <div class="card stack" style="gap:10px"><b>Votre composition</b>
+      ${P.SP_KINDS.map(([k,kl])=>`<div><label class="lbl">${kl}</label><select class="sel" data-sppsel="${k}">${(c.options[k]||[]).map(o=>`<option value="${esc(o.id)}"${st.sel[k]===o.id?" selected":""}>${esc(o.label)}${/none$/.test(o.id)?"":" — "+spDA(P.spOptPrice(c,k,o.id,cur.id))+" DA"}</option>`).join("")}</select>${(()=>{ const o=P.spOpt(c,k,st.sel[k]); return o&&o.description?`<div class="tiny muted">${esc(o.description)}</div>`:""; })()}</div>`).join("")}</div>
+    <div class="card stack" style="gap:6px;align-self:start;position:sticky;top:80px"><b>Récapitulatif</b><div class="tiny muted">Palier : ${esc(st.tier?(c.tiers.find(t=>t.id===st.tier)||{}).name:"Sur mesure")} · période ${esc(cur.label||"")}</div>
+      <table style="width:100%;font-size:13px">${q.lines.map(l=>`<tr><td class="muted">${esc(l.kindLabel)}</td><td>${esc(l.label)}</td><td class="mono" style="text-align:right;white-space:nowrap">${spDA(l.price)}</td></tr>`).join("")||`<tr><td class="muted">Aucune prestation choisie.</td></tr>`}</table>
+      <div class="row" style="border-top:1px solid var(--line);padding-top:6px"><b>Total estimé</b><span class="spacer"></span><b style="font:700 18px var(--f-display)">${spDA(q.total)} DA</b></div><div class="tiny muted">Montants en dinars algériens, selon la période tarifaire en cours. Confirmation après validation par le comité.</div></div></div>
+   <div class="card stack" style="gap:10px;margin-top:14px"><b>Vos coordonnées</b><div class="fgrid">${I("company","Entreprise",{req:1})+I("brand","Marque")+I("contact","Personne à contacter",{req:1})+I("fonction","Fonction")+I("phone","Téléphone",{req:1,t:"tel"})+I("email","E-mail",{req:1,t:"email"})+I("address","Adresse",{wide:1})+I("site","Site web")+I("secteur","Secteur d'activité")+I("nif","NIF")+I("publicCible","Public cible",{ph:"Pharmaciens, dermatologues…"})+I("themes","Produits ou thèmes à mettre en avant",{ta:1,wide:1})+I("notes","Message",{ta:1,wide:1,rows:3})}</div>
+     ${X.open?`<div class="row"><span class="small muted">Les champs marqués * sont obligatoires.</span><span class="spacer"></span><button class="btn" data-act="sppsend"${q.total?"":" disabled"}>Envoyer ma demande</button></div>`:`<div class="notice">Les demandes en ligne sont fermées. Contactez le comité d'organisation.</div>`}</div></div>`;
+}
+async function sppAct(a,v,t){ const st=S.spp;
+  if(a==="spptier"){ const c=st.data.catalog; st.tier=v; if(v){ const tt=c.tiers.find(x=>x.id===v); if(tt) st.sel=clone(tt.comp); } render(); return; }
+  if(a==="sppnew"){ st.done=null; st.f={}; render(); window.scrollTo(0,0); return; }
+  if(a==="sppsend"){ $$("[data-spp]").forEach(el=>st.f[el.dataset.spp]=el.value); t.disabled=true; const old=t.textContent; t.textContent="Envoi…";
+    try{ st.done=await api.sponRequest(Object.assign({},st.f,{tier:st.tier,sel:st.sel})); render(); window.scrollTo(0,0); }catch(e){ toast(e.message,7000); t.disabled=false; t.textContent=old; } return; }
 }
 
 function aConfig(){
@@ -2108,7 +2217,7 @@ function personModal(id,forField,prefill){
     <div class="row"><label class="chk"><input type="checkbox" id="p-bioPublic"${p.bioPublic?" checked":""}> Biographie publique</label><label class="chk"><input type="checkbox" id="p-visible"${p.visible!==false?" checked":""}> Nom visible au public</label></div>
     <div id="p-dup"></div><div id="p-err"></div>
     ${roles.length?`<div class="small"><b>Affectations :</b>${roles.map(r=>`<div>${esc(r.role)} · ${esc(r.s.title||"Sans titre")} <span class="mono muted">${esc(fmtDay(r.s.day,{day:"2-digit",month:"2-digit"}))} ${esc(r.s.start)} · ${esc(roomName(r.s.roomId))}</span></div>`).join("")}</div>`:""}
-    <div class="row"><button class="btn" data-act="saveperson" data-v="${esc(id||"")}" data-f="${esc(forField||"")}">${id?"Enregistrer":"Créer la fiche"}</button>${id&&!roles.length?`<button class="btn ghost" data-act="delperson" data-v="${esc(id)}" style="color:var(--crit)">Supprimer</button>`:""}<span class="spacer"></span><button class="btn ghost" data-act="${forField?"closemodal":"close"}">Annuler</button></div></div>`, !!forField);
+    <div class="row"><button class="btn" data-act="saveperson" data-v="${esc(id||"")}" data-f="${esc(forField||"")}">${id?"Enregistrer":"Créer la fiche"}</button>${id?`<button class="btn ghost" data-act="lgedit" data-v="${esc(id)}" title="Visa, billet, transfert, hôtel">✈ Logistique</button>`:""}${id&&!roles.length?`<button class="btn ghost" data-act="delperson" data-v="${esc(id)}" style="color:var(--crit)">Supprimer</button>`:""}<span class="spacer"></span><button class="btn ghost" data-act="${forField?"closemodal":"close"}">Annuler</button></div></div>`, !!forField);
   const sugg=()=>{
     [["firstName",P.suggestName],["lastName",P.suggestName],["institution",P.suggestInstitution],["func",P.suggestInstitution]].forEach(([k,fn])=>{ const el=$("#p-"+k), v=el.value, s=fn(v); $("#sg-"+k).innerHTML=s&&s!==v?`Suggestion : « ${esc(s)} » <button type="button" data-act="applysg" data-k="${k}" data-v="${esc(s)}">Appliquer</button>`:""; });
     const fn_=$("#p-firstName").value, ln=$("#p-lastName").value, em=$("#p-email").value.trim().toLowerCase();
@@ -2232,7 +2341,9 @@ document.addEventListener("click",async e=>{
   if(a==="scrim"){ if(e.target===t) (t.classList.contains("stacked")?closeModal():closeAll()); return; }
   if(/^(rgtab|cm[a-z]+)$/.test(a)) return regComm(a,v);
   if(/^bk[a-z]+$/.test(a)) return bkAct(a,v,t);
+  if(a==="peoplesub"){ S.peopleSub=v; render(); return; }
   if(/^lg[a-z]+$/.test(a)) return lgAct(a,v,t);
+  if(/^spp[a-z]+$/.test(a)) return sppAct(a,v,t);
   if(/^sp[a-z]+$/.test(a)) return spAct(a,v,t);
   if(a==="simnow"){ const tm=$("#sim-time").value||"10:00"; S.simNow={day:$("#sim-day").value,min:P.toMin(tm)}; S.pubDay=S.simNow.day; render(); return; }
   if(/^at(kind|dl|link|all|signsave|msgreset|stop|impcheck|impsave|sel|send|wa|note|notesave|notecancel)$/.test(a)) return atAct(a,v);
@@ -2264,7 +2375,7 @@ document.addEventListener("click",async e=>{
   if(a==="simreal"){ S.simNow=null; render(); return; }
   if(a==="ev"||a==="psession"){ if(S.mode==="public"||(S.mode==="admin"&&S.tab==="apercu")) pubSessionModal(v); return; }
   switch(a){
-    case "mode": if(v==="proposer") v="public"; S.mode=v; if(v==="proposer") S.pfDone=null; if(v==="inscription") S.rfDone=null; try{ history.replaceState(null,"","#"+(v==="admin"?"admin":v==="proposer"?"proposer":v==="inscription"?"inscription":"programme")); }catch(_){}
+    case "mode": if(v==="proposer") v="public"; S.mode=v; if(v==="proposer") S.pfDone=null; if(v==="inscription") S.rfDone=null; try{ history.replaceState(null,"","#"+(v==="admin"?"admin":v==="proposer"?"proposer":v==="inscription"?"inscription":v==="sponsors"?"sponsors":"programme")); }catch(_){}
       if(v==="public"||v==="proposer"||v==="inscription") await loadPublic(); else if(S.token&&!S.data) await reload(); render(); window.scrollTo(0,0); break;
     case "pview": S.pubView=v; render(); break;
     case "pday": S.pubDay=v; render(); break;
@@ -2431,16 +2542,23 @@ document.addEventListener("input",e=>{
   const id=e.target.id;
   if(id==="pq"){ S.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#pq"); n.focus(); n.setSelectionRange(p,p); }
   if(id==="fs-q"){ S.filt.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#fs-q"); n.focus(); n.setSelectionRange(p,p); }
+  if(id==="sp-q"){ S.sp.f.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#sp-q"); n.focus(); n.setSelectionRange(p,p); }
   if(id==="lg-q"){ S.lg.f.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#lg-q"); n.focus(); n.setSelectionRange(p,p); }
   if(id==="pp-q"){ S.pq=e.target.value; const p=e.target.selectionStart; render(); const n=$("#pp-q"); n.focus(); n.setSelectionRange(p,p); }
 });
-document.addEventListener("change",e=>{
+document.addEventListener("change",async e=>{
   if(e.target.dataset&&e.target.dataset.pf&&e.target.tagName==="SELECT"){ pfSet(e.target.dataset.pf,e.target.value); savePF(); return; }
   if(e.target.name==="pf-type"){ S.pf.type=e.target.value; savePF(); const y=window.scrollY; render(); window.scrollTo(0,y); return; }
   if(e.target.id==="pdf-public"){ if(e.target.checked&&!S.pdfMeta){ e.target.checked=false; toast("Générez d'abord le PDF."); return; } (async()=>{ try{ const c=clone(C()); c.pdfPublic=e.target.checked; await api.saveCongress(c); await reload(); await loadPublic(); render(); toast(e.target.checked?"Bouton « Programme PDF » visible par le public.":"Bouton « Programme PDF » masqué au public."); }catch(err){ toast(err.message); } })(); return; }
   if(e.target.id==="lg-who"){ S.lg.f.who=e.target.value; render(); return; }
   if(e.target.dataset&&e.target.dataset.lgsec){ const k=e.target.dataset.lgsec, b=$(`[data-lgbody="${k}"]`); if(b) b.style.display=$$(`#layer [data-lgsec="${k}"]`).some(x=>x.checked)?"":"none"; return; }
-  if(e.target.dataset&&e.target.dataset.sp){ const el=e.target, was=S.sp.dirty; spSetPath(el.dataset.sp,el.type==="checkbox"?el.checked:el.type==="number"?(el.value===""?"":+el.value):el.value); if(!was){ const x=$("#sp-dirty"); if(x) x.innerHTML=SP_DIRTY; } return; }
+  if(e.target.dataset&&e.target.dataset.spst){ const s=clone(spD().sponsors.find(x=>x.id===e.target.dataset.spst)); if(s){ s.status=e.target.value; try{ await spPutRec(s); toast("Statut : "+s.status); render(); }catch(err){ toast(err.message); } } return; }
+  if(e.target.dataset&&(e.target.dataset.spsel||e.target.dataset.spe)&&$("#sp-edit")){ if(e.target.dataset.spe==="tier"&&e.target.value){ const tt=spC().tiers.find(x=>x.id===e.target.value); if(tt) $$("#layer [data-spsel]").forEach(el=>el.value=tt.comp[el.dataset.spsel]); }
+    if(e.target.dataset.spsel){ const tsel=$("#layer [data-spe=tier]"), tt=spC().tiers.find(x=>x.id===tsel.value); if(tt&&tt.comp[e.target.dataset.spsel]!==e.target.value) tsel.value=""; } spQuoteLive(); return; }
+  if(e.target.dataset&&e.target.dataset.sppsel){ const st=S.spp; $$("[data-spp]").forEach(el=>st.f[el.dataset.spp]=el.value); st.sel[e.target.dataset.sppsel]=e.target.value; const tt=st.tier&&st.data.catalog.tiers.find(x=>x.id===st.tier); if(tt&&P.SP_KINDS.some(([k])=>tt.comp[k]!==st.sel[k])) st.tier=""; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
+  if(e.target.dataset&&e.target.dataset.spadv!=null){ spD().catalog.periods[+e.target.dataset.spadv].advantages=e.target.value.split(";").map(x=>x.trim()).filter(Boolean); S.sp.dirty=true; const x=$("#sp-dirty"); if(x) x.innerHTML=SP_DIRTY; return; }
+  if(e.target.id==="sp-st"){ S.sp.f.st=e.target.value; render(); return; }
+  if(e.target.dataset&&e.target.dataset.sp){ const el=e.target, was=S.sp.dirty; spSetPath(el.dataset.sp,el.type==="checkbox"?el.checked:el.type==="number"?(el.value===""?"":+el.value):el.value); if(el.tagName==="SELECT"){ const y=window.scrollY; render(); window.scrollTo(0,y); return; } if(!was){ const x=$("#sp-dirty"); if(x) x.innerHTML=SP_DIRTY; } return; }
   if(e.target.id==="prop-open"){ (async()=>{ try{ const c=clone(C()); c.proposalsOpen=e.target.checked; await api.saveCongress(c); await reload(); toast(e.target.checked?"Formulaire ouvert aux présidents de section.":"Formulaire fermé."); }catch(err){ toast(err.message); } })(); return; }
   const id=e.target.id;
   const map={"f-status":"status","f-type":"type","fs-status":"status","fs-type":"type","fs-room":"room","fs-theme":"theme"};
@@ -2905,7 +3023,7 @@ async function scanBadge(){
 (async()=>{
   if(!LIVE) await api._boot();
   const h=(location.hash||"").replace("#","");
-  if(h==="admin") S.mode="admin"; if(h==="proposer") S.mode="public"; if(h==="inscription") S.mode="inscription";
+  if(h==="admin") S.mode="admin"; if(h==="proposer") S.mode="public"; if(h==="inscription") S.mode="inscription"; if(h==="sponsors") S.mode="sponsors";
   { const q=new URLSearchParams(location.search); if(q.get("session")) S.openSes=q.get("session"); if(q.get("comite")) await loadComite(q.get("comite").trim()); else if(q.get("attestation")) await loadAttest("attest/"+q.get("attestation").trim()); else if(q.get("evaluation")) await loadEval("eval/"+q.get("evaluation").trim()); }
   if(/^eval\//.test(h)) await loadEval(h);
   if(/^attest\//.test(h)) await loadAttest(h);

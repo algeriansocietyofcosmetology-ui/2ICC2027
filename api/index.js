@@ -18,7 +18,7 @@ const { Redis } = require('@upstash/redis');
 const PROG = require('../lib/programme.js');
 
 const NS = (process.env.DB_PREFIX || 'icc27') + ':prog';
-const K = { logi: `${NS}:logi`, spons: `${NS}:sponsoring`, pdfMeta: `${NS}:pdf:meta`, pdfData: `${NS}:pdf:data`, congress: `${NS}:congress`, sessions: `${NS}:sessions`, persons: `${NS}:persons`, proposals: `${NS}:proposals`, regs: `${NS}:registrations`, mails: `${NS}:mails`, attnote: `${NS}:attnote`, comite: `${NS}:comite`, comimg: `${NS}:comimg`, attsent: `${NS}:attsent`, attpart: `${NS}:attpart`, coauth: `${NS}:coauth`, peval: `${NS}:peval`, imgs: `${NS}:imgs`, audit: `${NS}:audit`, seq: `${NS}:seq:` };
+const K = { logi: `${NS}:logi`, spons: `${NS}:sponsoring`, sponreq: `${NS}:sponsors`, sponseq: `${NS}:sponseq`, pdfMeta: `${NS}:pdf:meta`, pdfData: `${NS}:pdf:data`, congress: `${NS}:congress`, sessions: `${NS}:sessions`, persons: `${NS}:persons`, proposals: `${NS}:proposals`, regs: `${NS}:registrations`, mails: `${NS}:mails`, attnote: `${NS}:attnote`, comite: `${NS}:comite`, comimg: `${NS}:comimg`, attsent: `${NS}:attsent`, attpart: `${NS}:attpart`, coauth: `${NS}:coauth`, peval: `${NS}:peval`, imgs: `${NS}:imgs`, audit: `${NS}:audit`, seq: `${NS}:seq:` };
 class UserError extends Error {}
 const fail = m => { throw new UserError(m); };
 
@@ -258,6 +258,17 @@ const PUBLIC = {
     if (!(ses.posters || []).some(p => p.id === poid)) fail('Poster introuvable dans cette session.');
     const g = Object.assign(PROG.cleanGrade(grade), { at: new Date().toISOString() }); void P;
     await db().hset(K.peval, { [sid + '|' + poid + '|' + pid]: JSON.stringify(g) }); return g; },
+  sponCatalog: async () => { const d = parse(await db().get(K.spons)) || {}; const c = PROG.spCat(d.catalog), C = await store.getCongress() || PROG.defaultCongress();
+    return { catalog: { periods: c.periods, options: c.options, tiers: c.tiers }, current: (PROG.spPeriodOf(c) || {}).id || '', open: d.publicOpen !== false, congress: { name: C.name, short: C.short, days: (C.days || []).map(x => x.date), city: C.city || 'Alger' } }; },
+  sponRequest: async (ctx, input) => { await rateLimit(ctx.ip, 'spreq', 8, 3600); const d = parse(await db().get(K.spons)) || {};
+    if (d.publicOpen === false) fail('Les demandes de sponsoring en ligne sont fermées. Contactez le comité d\'organisation.');
+    const c = PROG.spCat(d.catalog), r = PROG.cleanSponsorRequest(input, c), pe = PROG.spPeriodOf(c) || {}, q = PROG.spQuote(c, r.sel, pe.id);
+    const rec = Object.assign(r, { id: 'SP' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'), num: 'SP-' + String(await db().incr(K.sponseq)).padStart(3, '0'), status: 'Reçue', date: new Date().toISOString().slice(0, 10), period: pe.id || '', total: q.total, source: 'en ligne', at: new Date().toISOString(), by: 'formulaire public' });
+    await db().hset(K.sponreq, { [rec.id]: JSON.stringify(rec) });
+    const C = await store.getCongress() || PROG.defaultCongress(), fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const text = `Bonjour ${r.contact},\n\nNous avons bien reçu la demande de sponsoring de ${r.company} pour le ${C.name} (${C.short}).\n\nNuméro de demande : ${rec.num}\nPériode tarifaire : ${pe.label || '—'}\n` + q.lines.map(l => `• ${l.kindLabel} : ${l.label} — ${fmt(l.price)} DA`).join('\n') + `\nTotal estimé : ${fmt(q.total)} DA\n\nUn membre du comité d'organisation vous contactera pour confirmer la disponibilité et établir le contrat.\n\nCordialement,\nLe comité d'organisation — ${C.short}`;
+    let mailSent = false; try { await abstractsCall('programmeMail', r.email, `Demande de sponsoring ${rec.num} – ${C.short}`, text); mailSent = true; } catch (e) { console.error('mail sponsor', e.message); }
+    return { num: rec.num, total: q.total, period: pe.label || '', mailSent }; },
   getBadge: async (ctx, token) => { await rateLimit(ctx.ip, 'badge', 120, 600); return svc.getBadge(token); },
   login: async (ctx, pw, name) => {
     const real = process.env.ADMIN_PASSWORD;
@@ -309,8 +320,14 @@ const ADMIN = {
   logiAll: async () => { const o = hObj(await db().hgetall(K.logi) || {}), r = {}; Object.keys(o).forEach(k => { const v = parse(o[k]); if (v) r[k] = v; }); return r; },
   logiSet: async (a, pid, rec) => { pid = String(pid || ''); if (!/^[A-Za-z0-9_-]{1,40}$/.test(pid)) fail('Intervenant inconnu.'); if (!rec) { await db().hdel(K.logi, pid); return null; }
     const v = clipData(rec, 0); v.at = new Date().toISOString(); v.by = a; const j = JSON.stringify(v); if (j.length > 20000) fail('Fiche logistique trop volumineuse.'); await db().hset(K.logi, { [pid]: j }); return v; },
-  sponGet: async () => parse(await db().get(K.spons)) || null,
-  sponSet: async (a, d) => { const v = clipData(d || {}, 0); v.at = new Date().toISOString(); v.by = a; const j = JSON.stringify(v); if (j.length > 400000) fail('Données de sponsoring trop volumineuses.'); await db().set(K.spons, j); return v; },
+  sponGet: async () => { const d = parse(await db().get(K.spons)) || {}; let H = hObj(await db().hgetall(K.sponreq) || {});
+    if (Array.isArray(d.sponsors) && d.sponsors.length && !Object.keys(H).length) { const m = {}; d.sponsors.forEach(x => { if (x && x.id) m[x.id] = JSON.stringify(x); }); if (Object.keys(m).length) await db().hset(K.sponreq, m); H = m; }
+    delete d.sponsors; d.sponsors = Object.values(H).map(parse).filter(Boolean); return d; },
+  sponSet: async (a, d) => { d = Object.assign({}, d || {}); delete d.sponsors; const v = clipData(d, 0); v.at = new Date().toISOString(); v.by = a; const j = JSON.stringify(v); if (j.length > 400000) fail('Données de sponsoring trop volumineuses.'); await db().set(K.spons, j); return v; },
+  sponPut: async (a, rec) => { const v = clipData(rec || {}, 0); if (!v.id || !/^[A-Za-z0-9_-]{1,40}$/.test(v.id)) fail('Sponsor invalide.');
+    if (!v.num) v.num = 'SP-' + String(await db().incr(K.sponseq)).padStart(3, '0'); v.at = new Date().toISOString(); v.by = a; const j = JSON.stringify(v); if (j.length > 30000) fail('Fiche sponsor trop volumineuse.');
+    await db().hset(K.sponreq, { [v.id]: j }); return v; },
+  sponDel: async (a, id) => { await db().hdel(K.sponreq, String(id || '')); return true; },
   attNotes: async () => hObj(await db().hgetall(K.attnote) || {}),
   attNoteSet: async (a, kind, id, text) => { if (!PROG.ATTEST[kind]) fail('Type d\'attestation inconnu.'); id = String(id || ''); if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) fail('Attestation inconnue.');
     const t = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 300); if (t) await db().hset(K.attnote, { [kind + ':' + id]: t }); else await db().hdel(K.attnote, kind + ':' + id); return t; },
