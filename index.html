@@ -949,7 +949,10 @@ const IT = {
   ar: { kick: 'مؤتمر الجمعية', about: 'كل شيء عن المؤتمر', submit: 'إرسال ملخص', prog: 'البرنامج', reg: 'التسجيل', spon: 'كن راعيا', open: 'الدخول', days: 'يوما', countdown: 'الافتتاح بعد', site: 'موقع المؤتمر', themes: 'المحاور' }
 };
 const it = k => { const ov = ICC[k] && typeof ICC[k] === 'object' && !Array.isArray(ICC[k]) ? (ICC[k][LANG] || ICC[k].fr) : ''; return ov || (IT[LANG] && IT[LANG][k]) || IT.fr[k] || k; };
-const iccHref = (page, hash) => `${ICC.base}/${page || 'icc'}?lang=${LANG === 'en' ? 'en' : 'fr'}${hash ? '#' + hash : ''}`;
+const iccHref = (page, hash) => SERVER ? `/${page || 'icc'}?lang=${LANG === 'en' ? 'en' : 'fr'}${hash ? '#' + hash : ''}`
+  : `${ICC.base}/${page || ''}?lang=${LANG === 'en' ? 'en' : 'fr'}${page ? (hash ? '#' + hash : '') : '#' + (hash || 'programme')}`;
+/* Hors du site du congrès (aperçu autonome), ses pages s'ouvrent dans un nouvel onglet. */
+const ICC_T = () => SERVER ? '' : ' target="_blank" rel="noopener"';
 const ICC_GO = { prog: ['', ''], submit: ['soumission', ''], reg: ['', 'inscription'], spon: ['', 'sponsors'] };
 const ICC_THEMES_DEF = [['Réglementation et sécurité des produits cosmétiques', 'Cosmetic product regulation and safety'], ['Formulation, ingrédients et innovation cosmétique', 'Formulation, ingredients and cosmetic innovation'], ['Dermocosmétique et dermopharmacie', 'Dermocosmetics and dermopharmacy'], ['Médecine et procédures esthétiques', 'Aesthetic medicine and procedures'], ['Cosmétovigilance et toxicologie', 'Cosmetovigilance and toxicology'], ['Qualité, BPF (ISO 22716) et contrôle', 'Quality, GMP (ISO 22716) and control'], ['Actifs naturels, biotechnologies et durabilité', 'Natural actives, biotechnology and sustainability'], ['Marché, économie et communication en cosmétique', 'Cosmetics market, economics and communication']];
 const ICC_PERIODS_DEF = [['Early Bird', '2026-10-01', '2027-01-31'], ['Standard', '2027-02-01', '2027-06-30'], ['Late', '2027-07-01', '2027-08-31'], ['Last Minute', '2027-09-01', '2027-10-15']];
@@ -1011,12 +1014,12 @@ function iccHero(full) {
     <${H} class="icc-name">${esc(L(ICC.name))}</${H}>
     <p class="icc-theme" lang="en" dir="ltr">${esc(ICC.theme)}</p><p class="icc-pillars" lang="en" dir="ltr">${esc(ICC.pillars)}</p>
     <div class="icc-facts"><div><span>${t('c.date')}</span><b>${fmtRange(ICC.start, ICC.end)}</b></div><div><span>${t('c.place')}</span><b>${esc(L(ICC.city))}</b></div><div>${iccCountdown()}</div></div>
-    <div class="icc-actions"><a class="btn btn-gold" href="${iccHref('soumission')}">${it('submit')}</a><a class="btn btn-line-w" href="${iccHref()}">${it('prog')}</a><a class="btn btn-line-w" href="${iccHref('', 'inscription')}">${it('reg')}</a><a class="btn btn-line-w" href="${iccHref('', 'sponsors')}">${it('spon')}</a></div>
+    <div class="icc-actions"><a class="btn btn-gold" ${ICC_T()} href="${iccHref('soumission')}">${it('submit')}</a><a class="btn btn-line-w" ${ICC_T()} href="${iccHref()}">${it('prog')}</a><a class="btn btn-line-w" ${ICC_T()} href="${iccHref('', 'inscription')}">${it('reg')}</a><a class="btn btn-line-w" ${ICC_T()} href="${iccHref('', 'sponsors')}">${it('spon')}</a></div>
     ${full ? '' : `<a class="icc-more" href="#/icc2027">${it('about')} →</a>`}</div>
    <div class="icc-orb">${iccGlobe()}<div class="icc-date"><span>${esc(L(ICC.city))}</span><b>${days}</b><span>${esc(mon)} ${esc(yr)}</span></div></div>
   </div></section>`;
 }
-const iccCards = () => [['submit', 'submitD', iccHref('soumission')], ['prog', 'progD', iccHref()], ['reg', 'regD', iccHref('', 'inscription')], ['spon', 'sponD', iccHref('', 'sponsors')]].map(([k, d, h]) => `<a class="icc-card" href="${h}"><h3>${it(k)}</h3><p>${it(d)}</p><span class="go">${it('open')} →</span></a>`).join('');
+const iccCards = () => [['submit', 'submitD', iccHref('soumission')], ['prog', 'progD', iccHref()], ['reg', 'regD', iccHref('', 'inscription')], ['spon', 'sponD', iccHref('', 'sponsors')]].map(([k, d, h]) => `<a class="icc-card"${ICC_T()} href="${h}"><h3>${it(k)}</h3><p>${it(d)}</p><span class="go">${it('open')} →</span></a>`).join('');
 function migrateICC() {
   let ch = false; const e = DB.col('events').find(x => x.id === 'ev-2icc');
   if (e && (e.date !== ICC.start || /confirmer/i.test(e.place || ''))) { Object.assign(e, { date: ICC.start, endDate: ICC.end, place: 'Alger', regOpen: false, summary: { fr: 'Deuxième édition du congrès international de l’ASCo : « Building the Future of Cosmetology ». Programme, résumés, inscriptions et sponsoring sur le site du congrès.', en: 'Second edition of ASCo’s international congress: “Building the Future of Cosmetology”. Programme, abstracts, registration and sponsorship on the congress website.', ar: '' } }); ch = true; }
@@ -1780,12 +1783,18 @@ V.icc = () => ({
   html: iccHero(true) + `<section class="section"><div class="container"><div class="icc-cards">${iccCards()}</div></div></section>
   <section class="section alt"><div class="container grid g2" style="gap:48px;align-items:start">
    <div><h2 lang="en" dir="ltr">${esc(ICC.theme)}</h2><p class="lead">${it('intro')}</p><p class="small muted mt">${it('ext')}</p>
-    <div class="hero-actions mt"><a class="btn btn-primary" href="${iccHref()}">${it('site')} ↗</a><a class="btn btn-ghost" href="#/congres/ev-1icc">${it('prev')}</a></div></div>
+    <div class="hero-actions mt"><a class="btn btn-primary" ${ICC_T()} href="${iccHref()}">${it('site')} ↗</a><a class="btn btn-ghost" href="#/congres/ev-1icc">${it('prev')}</a></div></div>
    <div><h3>${it('themes')}</h3><div class="icc-themes">${ICC.themes.map(x => `<div>${esc(LANG === 'en' ? x[1] : x[0])}</div>`).join('')}</div></div></div></section>
-  <section class="section"><div class="container"><div class="sec-head"><div><h2>${it('sponT')}</h2><p>${it('sponP')}</p></div><a class="btn btn-outline" href="${iccHref('', 'sponsors')}">${it('spon')} ↗</a></div>
+  <section class="section"><div class="container"><div class="sec-head"><div><h2>${it('sponT')}</h2><p>${it('sponP')}</p></div><a class="btn btn-outline" ${ICC_T()} href="${iccHref('', 'sponsors')}">${it('spon')} ↗</a></div>
    <div class="icc-periods">${ICC.periods.map(p => `<div class="${TODAY() >= p[1] && TODAY() <= p[2] ? 'on' : ''}"><b>${p[0]}</b><span>${fmtDate(p[1])} – ${fmtDate(p[2])}</span></div>`).join('')}</div></div></section>`
 });
-V.iccGo = p => { const m = ICC_GO[p.k]; if (m) { location.href = iccHref(m[0], m[1]); return { html: '' }; } go('#/icc2027'); return { html: '' }; };
+V.iccGo = p => {
+  const m = ICC_GO[p.k]; if (!m) { go('#/icc2027'); return { html: '' }; }
+  if (SERVER) { location.href = iccHref(m[0], m[1]); return { html: '' }; }
+  try { window.open(iccHref(m[0], m[1]), '_blank', 'noopener'); } catch (e) { }
+  const lab = { prog: 'prog', submit: 'submit', reg: 'reg', spon: 'spon' }[p.k];
+  return { title: it(lab) + ' | ICC', html: iccHero(true) + `<section class="section"><div class="container" style="text-align:center"><p class="lead">${it(lab + 'D')}</p><a class="btn btn-primary"${ICC_T()} href="${iccHref(m[0], m[1])}">${it(lab)} ↗</a></div></section>` };
+};
 V.congress = (p, q) => {
   if (p.id === 'ev-2icc') { go('#/icc2027'); return { html: '' }; }
   const e = Q.get('events', p.id); if (!e || e.type !== 'congres') return V.notFound();
@@ -2646,6 +2655,7 @@ const ICC_FIELDS = [
   F('themesTxt', 'Thématiques : une par ligne, « français | anglais »', 'textarea'), F('periodsTxt', 'Périodes de sponsoring : une par ligne, « Libellé | début AAAA-MM-JJ | fin AAAA-MM-JJ »', 'textarea')
 ];
 function iccSso(kind) {
+  if (!SERVER) { window.open(kind === 'abs' ? iccHref('soumission') : iccHref('', 'admin'), '_blank', 'noopener'); return; }
   const d = ICCDASH && ICCDASH.sso; if (!d) return toast('Accès direct indisponible pour votre rôle : connectez-vous à l’administration du congrès avec son mot de passe.', 'err');
   try { if (kind === 'abs') sessionStorage.setItem('asco_sso_abs', JSON.stringify({ token: d.abs })); else sessionStorage.setItem('asco_sso_prog', JSON.stringify({ token: d.prog, name: d.name })); } catch (e) { }
   location.href = kind === 'abs' ? '/soumission' : '/icc#admin';
@@ -2668,11 +2678,11 @@ A.icc = () => {
   const o = { ...ICC_DEF, ...((Q.settings() || {}).icc || {}) };
   o.themesTxt = (o.themes || ICC_THEMES_DEF).map(x => x.join(' | ')).join('\n'); o.periodsTxt = (o.periods || ICC_PERIODS_DEF).map(x => x.join(' | ')).join('\n');
   const sso = SERVER && ['super_admin', 'admin', 'events'].includes(Auth.user().role);
-  const sc = (t, d, act, href) => `<div class="panel"><h3>${t}</h3><p class="small muted">${d}</p>${act ? `<button class="btn btn-primary btn-sm" data-act="icc-sso" data-k="${act}">Ouvrir</button>` : `<a class="btn btn-outline btn-sm" href="${href}">Ouvrir</a>`}</div>`;
+  const sc = (t, d, act, href) => `<div class="panel"><h3>${t}</h3><p class="small muted">${d}</p>${act ? `<button class="btn btn-primary btn-sm" data-act="icc-sso" data-k="${act}">Ouvrir</button>` : `<a class="btn btn-outline btn-sm"${ICC_T()} href="${href}">Ouvrir</a>`}</div>`;
   return adminHead('Congrès ICC 2027', 'Une seule connexion : depuis ce module, les administrations du congrès s’ouvrent sans nouveau mot de passe.', `<button class="btn btn-sm btn-outline" data-act="icc-refresh">Actualiser les chiffres</button><a class="btn btn-sm btn-outline" href="#/icc2027">Voir la rubrique</a>`) +
     `<h2>Administrations du congrès</h2><div class="grid g3">
-      ${sso ? sc('Programme, inscriptions, sponsors', 'Constructeur de programme, intervenants et logistique, inscriptions et badges, sponsoring, attestations, e-mails.', 'prog') : sc('Programme, inscriptions, sponsors', 'Connexion avec le mot de passe de l’administration du congrès.', '', '/icc#admin')}
-      ${sso ? sc('Résumés', 'Soumissions, évaluation par le comité scientifique, décisions et e-mails aux auteurs.', 'abs') : sc('Résumés', 'Connexion avec le mot de passe de l’administration du congrès.', '', '/soumission')}
+      ${sso ? sc('Programme, inscriptions, sponsors', 'Constructeur de programme, intervenants et logistique, inscriptions et badges, sponsoring, attestations, e-mails.', 'prog') : sc('Programme, inscriptions, sponsors', 'Connexion avec le mot de passe de l’administration du congrès.', '', iccHref('', 'admin'))}
+      ${sso ? sc('Résumés', 'Soumissions, évaluation par le comité scientifique, décisions et e-mails aux auteurs.', 'abs') : sc('Résumés', 'Connexion avec le mot de passe de l’administration du congrès.', '', iccHref('soumission'))}
       ${sc('Site public du congrès', 'Programme en ligne, inscription, demandes de sponsoring (FR/EN).', '', iccHref())}</div>
     <h2 class="mt">Tableau de bord en direct</h2><div id="icc-dash" class="panel"></div>
     <h2 class="mt">Rubrique ICC du portail</h2><p class="small muted">Contenu affiché sur la page d’accueil et sur la page du congrès du portail.</p>
