@@ -697,7 +697,7 @@ let MEM_ONLY = false;
 /* Mode en ligne : quand /api/asco répond, la base est partagée (Redis) et chaque modification est envoyée au serveur.
    Sinon (fichier ouvert seul, aperçu), le portail fonctionne en démonstration dans le navigateur (localStorage). */
 const SRV_URL = '/api/asco';
-let SERVER = false, SEEDING = false;
+let SERVER = false, SEEDING = false, SRV_DIAG = '';
 async function srv(fn, ...args) {
   const s = Auth._get();
   const r = await fetch(SRV_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn, args, token: s && s.token }) });
@@ -1908,7 +1908,7 @@ V.login = (p, q) => ({
   title: t('c.login') + ' | ASCo',
   html: `<section class="section"><div class="container" style="max-width:460px">
    <div class="formbox"><div class="flex" style="margin-bottom:18px">${logoSVG()}<div><h1 style="font-size:1.8rem;margin:0">${t('c.login')}</h1><span class="small muted">${t('nav.member')} et administration</span></div></div>
-   <form data-form="login" novalidate><input type="hidden" name="next" value="${esc(q.next || '')}">
+   ${SRV_DIAG && location.protocol.startsWith("http") && !/claude|claudeusercontent/.test(location.hostname) ? `<div class="panel" style="background:#F8E6E9;border-color:#E9B8C1;margin-bottom:14px"><b>Mode démonstration : base du portail non connectée.</b><p class="small mb0">${esc(SRV_DIAG)}</p></div>` : ""}<form data-form="login" novalidate><input type="hidden" name="next" value="${esc(q.next || '')}">
     <div class="field"><label for="l-e">${t('a.email')}</label><input id="l-e" type="email" name="email" required autocomplete="username"></div>
     <div class="field"><label for="l-p">${t('a.password')}</label><input id="l-p" type="password" name="password" required autocomplete="current-password"></div>
     <p class="err-msg" id="login-err" role="alert"></p>
@@ -3168,7 +3168,7 @@ CREATE TABLE translations (lang text, key text, value text, PRIMARY KEY (lang, k
 
 (async function boot() {
   $('#main').innerHTML = `<section class="section"><div class="container"><p class="muted">Chargement du portail…</p></div></section>`;
-  if (location.protocol !== 'file:') { try { const r = await fetch(SRV_URL, { cache: 'no-store' }); const j = await r.json(); SERVER = !!(j && j.ok && j.db); } catch (e) { SERVER = false; } }
+  if (location.protocol !== 'file:') { try { const r = await fetch(SRV_URL, { cache: 'no-store' }); let j = null; try { j = await r.json(); } catch (x) { SRV_DIAG = 'L’adresse /api/asco ne répond pas (code ' + r.status + ') : le fichier api/asco.js n’est pas déployé ou a planté.'; } SERVER = !!(j && j.ok && j.db); if (j && !SERVER) SRV_DIAG = !j.db ? 'La base de données (Upstash / KV) n’est pas reliée au projet.' : 'Réponse inattendue de /api/asco.'; else if (j && !j.admin) SRV_DIAG = 'La variable ADMIN_PASSWORD n’est pas définie dans Vercel : la connexion « admin » est impossible.'; } catch (e) { SERVER = false; SRV_DIAG = 'Le serveur du portail est injoignable.'; } }
   if (SERVER) {
     try { await loadServer(); } catch (e) { $('#main').innerHTML = `<section class="section"><div class="container"><div class="empty">Le portail est momentanément indisponible (${esc(e.message)}). Réessayez dans un instant.</div></div></section>`; return; }
     if (Auth.isStaff()) { migrateICC(); sweepMemberships(); }
