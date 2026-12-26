@@ -77,11 +77,5 @@
         }
       ]
     }
-  ],
-  "rewrites": [
-    {
-      "source": "/icc",
-      "destination": "/congres.html"
-    }
   ]
 }
