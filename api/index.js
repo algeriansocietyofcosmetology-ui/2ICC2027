@@ -411,3 +411,11 @@ module.exports.stats = async () => {
   return { registrations: { total: R.length, paid: R.filter(r => r.paid).length, checkedIn: R.filter(r => r.checkedIn).length, online: R.filter(r => r.source !== 'sur_place').length, amountPaid: sum(R.filter(r => r.paid), r => r.amount) },
     sponsors: { total: S.length, byStatus, amount: sum(S.filter(s => !/annul|refus/i.test(s.status || '')), s => s.total), confirmed: sum(S.filter(s => /confirm|pay/i.test(s.status || '')), s => s.total) } };
 };
+
+/* Portail ASCo, trésorerie : encaissements du congrès (sponsors réglés, inscriptions réglées regroupées par jour et par mode). */
+module.exports.finList = async () => {
+  const [regs, spons] = await Promise.all([store.registrations(), db().hgetall(K.sponreq)]);
+  const S = Object.values(spons || {}).map(x => typeof x === 'string' ? parse(x) : x).filter(Boolean).filter(x => +x.paid > 0 && !/annul/i.test(x.status || ''));
+  const days = {}; (regs || []).filter(r => r && r.paid && +r.amount > 0).forEach(r => { const d = String(r.paidAt || r.createdAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10), k = d + '|' + (r.payMode || ''); const o = days[k] || (days[k] = { day: d, mode: r.payMode || '', amount: 0, count: 0 }); o.amount += +r.amount; o.count++; });
+  return { sponsors: S.map(x => ({ id: x.id, num: x.num, company: x.company, paid: +x.paid, date: x.paidDate || x.date || '', contractNo: x.contractNo || '', payMode: x.payMode || '' })), regDays: Object.values(days) };
+};

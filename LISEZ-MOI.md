@@ -12,6 +12,19 @@ Un seul site regroupe le portail de la société et tout le congrès, avec une b
 
 Les anciennes adresses du congrès (`/#inscription`, `/?attestation=…`, QR codes des badges et des sessions) sont redirigées automatiquement vers `/icc`.
 
+## Revue scientifique GRACE (portail)
+
+- Page publique `#/revue` (menu Documentation) : présentation de la revue, ISSN, lien ASJP, articles par numéro avec recherche, filtre par type et par mot-clé, résumé dépliable, boutons « Lire sur ASJP », PDF et DOI. Chaque article a sa fiche (`#/revue/<id>`) avec résumé / abstract, mots-clés, référence à citer et balises Google Scholar.
+- Administration › Revue scientifique GRACE (admin et responsable communication) : configuration de la revue (nom, ISSN, e-ISSN, page ASJP, lien de soumission, instructions aux auteurs, rédacteur en chef, couverture) et articles (titre FR/EN, auteurs, affiliations, type, volume, numéro, année, pages, DOI, lien ASJP, résumé, abstract, mots-clés, keywords, PDF facultatif). Import Excel / CSV avec modèle fourni.
+
+## Trésorerie et bilan moral (portail)
+
+- Deux nouveaux rôles dans « Utilisateurs et rôles » : **Trésorier** et **Secrétaire général**. La trésorerie n'est visible que du trésorier et du super admin (le serveur la retire pour tous les autres comptes, y compris « Admin ASCo »). Le bilan moral est réservé au secrétaire général et au super admin.
+- **Trésorerie** : recettes (sponsoring, inscriptions, adhésions…) et dépenses (catégories, prestataires et moyens de paiement configurables), date, n° de chèque, banque, référence, n° de facture, lien avec un événement, facture / reçu, copie du chèque et autres documents à joindre. Import des encaissements déjà enregistrés (cotisations, packs entreprise, sponsors et inscriptions réglés du congrès).
+- **Tableau de bord** : solde, recettes, dépenses, résultat, dépenses sans pièce, graphiques par mois, catégorie, événement, moyen de paiement, prestataire, payeur.
+- **Bilan financier** sur une période (ou un événement) : PDF (avec les factures et chèques scannés en annexe), Word, et archive ZIP des pièces numérotées PJ-001…
+- **Bilan moral** : rapport d'activité sur une période (vie associative, activités, congrès, communication, partenaires, bureau) avec textes d'introduction, faits marquants et perspectives ; PDF ou Word.
+
 ## Administration du congrès : menu principal et prospection des sponsors
 
 - À la connexion, un **menu principal** présente toutes les rubriques en tuiles (Programme, Participants, Partenaires, Pilotage). En haut de chaque page : « ← Menu principal », le fil d'Ariane, « ‹ précédent / suivant › » et une liste « Aller à… ». Le bouton Retour du navigateur fonctionne entre les rubriques.

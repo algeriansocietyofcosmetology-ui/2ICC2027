@@ -17,18 +17,20 @@ const parse = s => { if (s == null) return null; if (typeof s === 'object') retu
 const hObj = h => h || {};
 const today = () => new Date().toISOString().slice(0, 10);
 
-const COLS = ['users', 'members', 'memberships', 'companies', 'payments', 'registrations', 'certificates', 'events', 'news', 'documents', 'videos', 'albums', 'publications', 'partners', 'board', 'speakers', 'categories', 'notifications', 'newsletter', 'messages', 'auditLogs'];
+const COLS = ['users', 'members', 'memberships', 'companies', 'finances', 'articles', 'payments', 'registrations', 'certificates', 'events', 'news', 'documents', 'videos', 'albums', 'publications', 'partners', 'board', 'speakers', 'categories', 'notifications', 'newsletter', 'messages', 'auditLogs'];
 const OBJS = ['settings', 'pages', 'translations', 'meta'];
 const kc = c => `${NS}:c:${c}`, ko = o => `${NS}:o:${o}`, kb = id => `${NS}:b:${id}`, KEMAIL = `${NS}:email`;
 
 /* Droits de l'équipe : module → collections (miroir de MODULES / ROLES du portail) */
-const MODCOLS = { companies: ['companies', 'payments'], requests: ['memberships', 'members'], members: ['members', 'memberships'], payments: ['payments', 'memberships'], categories: ['categories'], events: ['events'], registrations: ['registrations'], certificates: ['certificates'], speakers: ['speakers'],
+const MODCOLS = { journal: ['articles', 'pages'], finance: ['finances'], bilan: [], companies: ['companies', 'payments'], requests: ['memberships', 'members'], members: ['members', 'memberships'], payments: ['payments', 'memberships'], categories: ['categories'], events: ['events'], registrations: ['registrations'], certificates: ['certificates'], speakers: ['speakers'],
   news: ['news'], documents: ['documents'], publications: ['publications'], videos: ['videos'], albums: ['albums'], partners: ['partners'], board: ['board'], content: ['pages'], notifications: ['notifications'], newsletter: ['newsletter'], messages: ['messages'],
   settings: ['settings', 'meta'], translations: ['translations'], users: ['users'], audit: ['auditLogs'], backup: COLS.concat(OBJS) };
-const ROLEMODS = { training: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'documents', 'notifications', 'icc'], events: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'partners', 'albums', 'videos', 'documents', 'notifications', 'icc'],
-  communication: ['dashboard', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations'] };
-const STAFF = ['super_admin', 'admin', 'training', 'events', 'communication'];
+const ROLEMODS = { treasurer: ['dashboard', 'finance'], secretary: ['dashboard', 'bilan'], training: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'documents', 'notifications', 'icc'], events: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'partners', 'albums', 'videos', 'documents', 'notifications', 'icc'],
+  communication: ['dashboard', 'journal', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations'] };
+const STAFF = ['super_admin', 'admin', 'training', 'events', 'communication', 'treasurer', 'secretary'];
+const FIN_ROLES = ['super_admin', 'treasurer'];
 function staffCan(role, col) {
+  if (col === 'finances') return FIN_ROLES.includes(role);
   if (role === 'super_admin') return true;
   if (role === 'admin') return true; // « users » contrôlé à part (comptes membres seulement)
   return (ROLEMODS[role] || []).some(m => (MODCOLS[m] || []).includes(col));
@@ -68,16 +70,16 @@ async function readAll() {
 }
 const activeMember = (D, uid) => D.memberships.some(m => m.userId === uid && m.status === 'validee' && (m.end || '') >= today());
 function viewFor(D, s) {
-  if (isStaff(s)) { const o = { ...D, users: D.users.map(cleanUser) }; return o; }
+  if (isStaff(s)) { const o = { ...D, users: D.users.map(cleanUser) }; if (!FIN_ROLES.includes(s.role)) o.finances = []; return o; }
   const uid = s && s.uid, mine = x => uid && x.userId === uid, act = uid && activeMember(D, uid);
   const regCount = {}; D.registrations.forEach(r => { if (r.status === 'confirmee') regCount[r.eventId] = (regCount[r.eventId] || 0) + 1; });
   const pub = x => x.published !== false;
   const out = {
     settings: D.settings, pages: D.pages, translations: D.translations, meta: D.meta,
-    events: D.events.filter(pub).map(e => ({ ...e, _reg: regCount[e.id] || 0 })), news: D.news.filter(pub), videos: D.videos, albums: D.albums, publications: D.publications,
+    events: D.events.filter(pub).map(e => ({ ...e, _reg: regCount[e.id] || 0 })), news: D.news.filter(pub), articles: D.articles.filter(pub), videos: D.videos, albums: D.albums, publications: D.publications,
     partners: D.partners, board: D.board, speakers: D.speakers, categories: D.categories.filter(c => c.active !== false),
     documents: D.documents.filter(d => d.visibility !== 'admins').map(d => (d.visibility === 'public' || (d.visibility === 'members' && act)) ? d : { ...d, file: d.file ? { name: d.file.name } : undefined }),
-    users: [], members: [], memberships: [], companies: [], payments: [], registrations: [], certificates: [], notifications: [], newsletter: [], messages: [], auditLogs: []
+    users: [], members: [], memberships: [], companies: [], finances: [], payments: [], registrations: [], certificates: [], notifications: [], newsletter: [], messages: [], auditLogs: []
   };
   const listed = D.members.filter(m => m.privacy && m.privacy.listed && !mine(m));
   out.members = listed.map(m => { const o = { id: m.id, userId: m.userId, title: m.title, firstName: m.firstName, lastName: m.lastName, tags: m.tags, privacy: m.privacy }; (m.privacy.fields || []).forEach(f => { if (f in m) o[f] = m[f]; }); return o; });
@@ -106,7 +108,8 @@ async function applyOps(s, ops, ctx) {
         if (!v) { no('vide'); continue; }
         if (c === 'settings' && !(isStaff(s) && staffCan(role, 'settings'))) {
           const cur = D.settings || {}; const cnt = { ...(cur.counters || {}) }; Object.entries(v.counters || {}).forEach(([k, x]) => { if (/^[A-Z]{2,6}\d{4}$/.test(k) && Number.isFinite(+x)) cnt[k] = Math.max(+cnt[k] || 0, Math.min(+x, 1e6)); });
-          D.settings = { ...cur, counters: cnt }; p.set(ko('settings'), JSON.stringify(D.settings)); n++; continue;
+          D.settings = { ...cur, counters: cnt }; if (s && s.role === 'secretary' && v.bilanMoral && typeof v.bilanMoral === 'object') D.settings.bilanMoral = v.bilanMoral;
+          p.set(ko('settings'), JSON.stringify(D.settings)); n++; continue;
         }
         if (!isStaff(s) || !staffCan(role, c) || (c === 'meta' && role !== 'super_admin')) { no('droits'); continue; }
         if (c === 'settings') { const cur = (D.settings || {}).counters || {}, cnt = { ...(v.counters || {}) }; Object.entries(cur).forEach(([k, x]) => { cnt[k] = Math.max(+cnt[k] || 0, +x || 0); }); v = { ...v, counters: cnt }; delete v.visits; delete v.pageviews; }
@@ -275,6 +278,7 @@ const PUBLIC = {
     if (!title) fail('Indiquez un titre.'); if (!/^\/|^#/.test(url)) url = '/'; if (url.startsWith('#')) url = '/' + url;
     return pushSend({ title, body, url, tag: 'manual-' + Date.now() });
   },
+  ascoFinCongress: async (ctx, s) => { if (!s || !FIN_ROLES.includes(s.role)) fail('Accès réservé au trésorier.'); return require('./index.js').finList(); },
   ascoVisit: async (ctx) => { await rateLimit(ctx.ip, 'visit', 20, 3600); await db().incr(`${NS}:visits`); return true; }
 };
 

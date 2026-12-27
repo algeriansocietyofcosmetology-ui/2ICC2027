@@ -405,6 +405,12 @@ table.t{width:100%;border-collapse:collapse;font-size:.875rem}
 .app-band{background:linear-gradient(120deg,#32184E,#4B2A6F);color:#fff;padding:18px 0}.app-band .container{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.app-band img{border-radius:14px;background:#fff;flex:0 0 auto}
 .app-band b{display:block;font-size:1.05rem}.app-band span{display:block;font-size:.88rem;color:#E7CCE2;max-width:62ch}.app-band-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.app-x{background:none;border:0;color:#E7CCE2;font-size:1.4rem;cursor:pointer;padding:0 6px}
 .u-app{background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font:inherit;font-size:.8rem;cursor:pointer;color:inherit;margin-right:6px}.u-app[aria-pressed=true]{background:#EFE9F7;border-color:#C9B8E0}@media(max-width:720px){.u-app span{display:none}}
+.rev-hero{padding:56px 0 44px;background:linear-gradient(170deg,#EFE9F7 0%,#EDF5FB 55%,#FAF9FC 100%)}.rev-hero h1{font-size:clamp(2.4rem,5vw,3.6rem);margin:10px 0 0}.rev-grid{display:grid;grid-template-columns:1.4fr .6fr;gap:40px;align-items:center}@media(max-width:860px){.rev-grid{grid-template-columns:1fr}}
+.rev-meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}.rev-meta span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:.82rem}
+.rev-cover{width:100%;max-width:260px;aspect-ratio:.72;object-fit:cover;border-radius:10px;box-shadow:0 20px 40px -18px rgba(50,24,78,.45);justify-self:center}.rev-cover-def{display:flex;flex-direction:column;justify-content:flex-end;padding:22px;background:linear-gradient(160deg,#4B2A6F,#2B0F3F 70%);color:#fff}.rev-cover-def b{font-size:2.4rem;letter-spacing:.04em}.rev-cover-def span{font-size:.85rem;color:#E7CCE2}
+.rev-kws{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 18px}.rev-kws a{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:.82rem;text-decoration:none;color:inherit;background:#fff}.rev-kws a span{color:var(--muted);font-size:.75rem}.rev-kws a.on{background:#4B2A6F;color:#fff;border-color:#4B2A6F}
+.rev-issue{font-size:1.25rem;margin:26px 0 10px;padding-bottom:6px;border-bottom:2px solid #EFE9F7}.rev-art{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:12px}.rev-art h3{margin:4px 0 6px;font-size:1.12rem}.rev-art h3 a{color:#32184E;text-decoration:none}.rev-art h3 a:hover{text-decoration:underline}
+.rev-type{font-size:.75rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8F267A}.rev-kw-line{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.rev-kw-line a{font-size:.76rem;background:#EDF5FB;color:#3F7CA4;border-radius:6px;padding:1px 8px;text-decoration:none}
 .adh-hero{padding:64px 0 52px;background:linear-gradient(170deg,#EFE9F7 0%,#EDF5FB 48%,#FAF9FC 100%)}.adh-hero h1{font-size:clamp(2.2rem,4.8vw,3.4rem);margin:10px 0}
 .adh-tag{display:inline-flex;gap:8px;font-size:.78rem;color:#4B2A6F;background:#fff;padding:5px 13px;border-radius:999px;font-weight:600;box-shadow:0 1px 2px rgba(50,24,78,.05),0 2px 14px rgba(50,24,78,.05)}
 .adh-why{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.adh-why article{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}.adh-why .ic{font-size:1.6rem;display:block;margin-bottom:10px}.adh-why h3{margin:0 0 4px;color:#4B2A6F}.adh-why p{margin:0;font-size:.9rem;color:var(--muted)}
@@ -725,7 +731,7 @@ async function srv(fn, ...args) {
   if (!j.ok) throw new Error(j.error || 'Erreur serveur.');
   return j.data;
 }
-const SCOLS = ['users', 'members', 'memberships', 'companies', 'payments', 'registrations', 'certificates', 'events', 'news', 'documents', 'videos', 'albums', 'publications', 'partners', 'board', 'speakers', 'categories', 'notifications', 'newsletter', 'messages', 'auditLogs'];
+const SCOLS = ['users', 'members', 'memberships', 'companies', 'finances', 'articles', 'payments', 'registrations', 'certificates', 'events', 'news', 'documents', 'videos', 'albums', 'publications', 'partners', 'board', 'speakers', 'categories', 'notifications', 'newsletter', 'messages', 'auditLogs'];
 const SOBJS = ['settings', 'pages', 'translations', 'meta'];
 const objJson = (o, v) => { if (o !== 'settings') return JSON.stringify(v); const c = { ...v }; delete c.visits; delete c.pageviews; return JSON.stringify(c); };
 async function sha256hex(str) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)); return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join(''); }
@@ -896,16 +902,19 @@ const API = {
 const MODULES = [
   ['dashboard', 'Tableau de bord', 'Pilotage'], ['icc', 'Congrès ICC 2027', 'Pilotage'], ['requests', 'Demandes d’adhésion', 'Membres'], ['companies', 'Adhésions entreprises', 'Membres'], ['members', 'Membres', 'Membres'], ['payments', 'Paiements', 'Membres'], ['categories', 'Catégories et tarifs', 'Membres'],
   ['events', 'Événements et congrès', 'Événements'], ['registrations', 'Inscriptions', 'Événements'], ['certificates', 'Certificats et badges', 'Événements'], ['speakers', 'Intervenants', 'Événements'],
-  ['news', 'Actualités', 'Contenus'], ['documents', 'Documents', 'Contenus'], ['publications', 'Publications', 'Contenus'], ['videos', 'Vidéos', 'Contenus'], ['albums', 'Albums photos', 'Contenus'], ['partners', 'Partenaires et sponsors', 'Contenus'], ['board', 'Bureau et commissions', 'Contenus'], ['content', 'Pages institutionnelles', 'Contenus'],
+  ['news', 'Actualités', 'Contenus'], ['journal', 'Revue scientifique GRACE', 'Contenus'], ['documents', 'Documents', 'Contenus'], ['publications', 'Publications', 'Contenus'], ['videos', 'Vidéos', 'Contenus'], ['albums', 'Albums photos', 'Contenus'], ['partners', 'Partenaires et sponsors', 'Contenus'], ['board', 'Bureau et commissions', 'Contenus'], ['content', 'Pages institutionnelles', 'Contenus'],
   ['notifications', 'Notifications', 'Communication'], ['newsletter', 'Newsletter', 'Communication'], ['messages', 'Messages de contact', 'Communication'],
+  ['finance', 'Trésorerie', 'Gestion'], ['bilan', 'Bilan moral', 'Gestion'],
   ['settings', 'Paramètres du site', 'Système'], ['translations', 'Traductions', 'Système'], ['users', 'Utilisateurs et rôles', 'Système'], ['audit', 'Journal d’audit', 'Système'], ['backup', 'Sauvegarde', 'Système'], ['techdoc', 'Documentation technique', 'Système']
 ];
 const ROLES = {
   super_admin: { label: 'Super admin', perms: ['*'] },
-  admin: { label: 'Admin ASCo', perms: MODULES.map(m => m[0]).filter(m => m !== 'users') },
+  admin: { label: 'Admin ASCo', perms: MODULES.map(m => m[0]).filter(m => !['users', 'finance', 'bilan'].includes(m)) },
+  treasurer: { label: 'Trésorier', perms: ['dashboard', 'finance'] },
+  secretary: { label: 'Secrétaire général', perms: ['dashboard', 'bilan'] },
   training: { label: 'Responsable formation', perms: ['dashboard', 'icc', 'events', 'registrations', 'certificates', 'speakers', 'documents', 'notifications', 'techdoc'], eventTypes: ['formation', 'webinar', 'workshop'] },
   events: { label: 'Responsable événements', perms: ['dashboard', 'icc', 'events', 'registrations', 'certificates', 'speakers', 'partners', 'albums', 'videos', 'documents', 'notifications', 'techdoc'] },
-  communication: { label: 'Responsable communication', perms: ['dashboard', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations', 'techdoc'] },
+  communication: { label: 'Responsable communication', perms: ['dashboard', 'journal', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations', 'techdoc'] },
   member: { label: 'Membre', perms: [] }
 };
 async function pwdFields(p) { if (SERVER) return { _pwd: p }; const salt = rand(); return { salt, hash: await hashPwd(p, salt) }; }
@@ -1580,7 +1589,7 @@ const NAV = [
   ['nav.training', '#/formations', ['/formations', '/webinaires'], [['tr.available', '#/formations?tab=disponibles'], ['tr.upcoming', '#/formations?tab=avenir'], ['tr.past', '#/formations?tab=passees'], ['ev.webinars', '#/webinaires'], ['tr.certificates', '#/espace/certificats'], ['tr.history', '#/espace/formations']]],
   ['nav.news', '#/actualites', ['/actualite'], [['news.science', '#/actualites?cat=science'], ['news.asco', '#/actualites?cat=asco'], ['news.press', '#/actualites?cat=communique'], ['news.articles', '#/actualites?cat=article'], ['news.announcements', '#/actualites?cat=annonce']]],
   ['nav.media', '#/mediatheque', ['/mediatheque', '/album'], [['media.videos', '#/mediatheque?tab=videos'], ['media.photos', '#/mediatheque?tab=photos'], ['media.gallery', '#/mediatheque?tab=photos'], ['media.interviews', '#/mediatheque?tab=videos&cat=interview'], ['media.podcasts', '#/mediatheque?tab=videos&cat=podcast']]],
-  ['nav.docs', '#/documentation', ['/documentation', '/publications'], [['docs.library', '#/documentation'], ['docs.scientific', '#/documentation?cat=scientifique'], ['docs.guidelines', '#/documentation?cat=guideline'], ['docs.presentations', '#/documentation?cat=presentation'], ['nav.publications', '#/publications'], ['docs.members', '#/documentation?vis=members']]],
+  ['nav.docs', '#/documentation', ['/documentation', '/publications', '/revue'], [['Revue scientifique GRACE', '#/revue'], ['docs.library', '#/documentation'], ['docs.scientific', '#/documentation?cat=scientifique'], ['docs.guidelines', '#/documentation?cat=guideline'], ['docs.presentations', '#/documentation?cat=presentation'], ['nav.publications', '#/publications'], ['docs.members', '#/documentation?vis=members']]],
   ['nav.directory', '#/annuaire', ['/annuaire'], [['dir.members', '#/annuaire'], ['dir.experts', '#/annuaire?tag=expert'], ['dir.trainers', '#/annuaire?tag=formateur'], ['dir.researchers', '#/annuaire?tag=chercheur'], ['dir.pros', '#/annuaire?tag=professionnel']]],
   ['nav.contact', '#/contact', ['/contact'], null]
 ];
@@ -3024,6 +3033,23 @@ V.admin = (p, q) => {
    14. ACTIONS (délégation d'événements)
    ===================================================================== */
 const ACT = {
+  'rev-kw': el => { REV.kw = el.dataset.v; if (!location.hash.startsWith('#/revue')) go('#/revue'); else render(); },
+  'rev-copy': el => { const a = Q.get('articles', el.dataset.id); try { navigator.clipboard.writeText(artCite(a)); toast('Référence copiée.', 'ok'); } catch (e) { toast(artCite(a)); } },
+  'fin-view': el => { FIN.view = el.dataset.v; render(); },
+  'fin-new': el => finEdit(null, el.dataset.k),
+  'fin-edit': el => finEdit(el.dataset.id),
+  'fin-del': el => confirmBox('Supprimer définitivement cette opération et ses pièces ?', async () => { await API.remove('finances', el.dataset.id); closeModal(); toast('Opération supprimée.'); render(); }, 'Supprimer'),
+  'fin-period': el => { const d = new Date(), y = d.getFullYear(), m = d.getMonth(), iso = x => x.toISOString().slice(0, 10), v = el.dataset.v;
+    if (!v) { FIN.f.from = ''; FIN.f.to = ''; } else if (v === 'year') { FIN.f.from = y + '-01-01'; FIN.f.to = y + '-12-31'; } else if (v === 'month') { FIN.f.from = iso(new Date(Date.UTC(y, m, 1))); FIN.f.to = iso(new Date(Date.UTC(y, m + 1, 0))); } else { const q = Math.floor(m / 3) * 3; FIN.f.from = iso(new Date(Date.UTC(y, q, 1))); FIN.f.to = iso(new Date(Date.UTC(y, q + 3, 0))); } render(); },
+  'fin-evsel': el => { FIN.f.ev = el.dataset.v; FIN.view = 'tx'; render(); },
+  'fin-doc': el => finOpenDoc(finDocs(Q.get('finances', el.dataset.id))[+el.dataset.i]),
+  'fin-doc-tmp': el => { const k = el.dataset.k, E = FIN.edit; finOpenDoc(k.startsWith('docs:') ? E.docs[+k.slice(5)] : E[k]); },
+  'fin-doc-rm': el => { const k = el.dataset.k, E = FIN.edit; if (k.startsWith('docs:')) E.docs.splice(+k.slice(5), 1); else E[k] = null; finDocsRefresh(); },
+  'fin-import': () => finImport().catch(e => toast(e.message, 'err')),
+  'fin-report': async el => { const from = $('#fr-from').value, to = $('#fr-to').value, ev = $('#fr-ev').value; if (!from || !to || to < from) return toast('Choisissez une période valide.', 'err');
+    try { if (el.dataset.v === 'pdf') { toast('Préparation du PDF…'); await finReportPDF(from, to, ev, $('#fr-img').checked); } else if (el.dataset.v === 'doc') finReportDOC(from, to, ev); else { toast('Préparation de l’archive…'); await finReportZIP(from, to, ev); } audit('bilan financier', 'finances', '-', el.dataset.v.toUpperCase() + ' ' + from + ' → ' + to); DB.save(); } catch (e) { toast('Export impossible : ' + e.message, 'err'); } },
+  'bm-preview': async () => { bmSaveTexts(); const D = await bmData(); $('#bm-out').innerHTML = `<div class="panel prose bm-prev">${bmHtml(D)}</div>`; },
+  'bm-dl': async el => { bmSaveTexts(); const D = await bmData(); if (D.to < D.from) return toast('Choisissez une période valide.', 'err'); try { if (el.dataset.v === 'pdf') await bmPDF(D); else wordDoc('Bilan moral ASCo', bmHtml(D), `Bilan_moral_ASCo_${D.from}_${D.to}.doc`); audit('bilan moral', 'bilan', '-', el.dataset.v.toUpperCase() + ' ' + D.from + ' → ' + D.to); DB.save(); } catch (e) { toast('Export impossible : ' + e.message, 'err'); } },
   'app-install': () => APP.install(),
   'app-push': () => APP.toggle(),
   'app-banner-off': () => { try { localStorage.setItem('asco_app_banner', 'off'); } catch (e) { } render(); },
@@ -3173,6 +3199,10 @@ function albumManager(id) {
     `<button class="btn btn-primary" data-act="photo-save" data-a="${a.id}">Enregistrer les légendes</button>`, { wide: true, noFocus: true });
 }
 const CHANGE = {
+  'rev-f': el => { REV[el.dataset.k] = el.value; render(); },
+  'art-import': async el => { const f = el.files[0]; el.value = ''; if (!f) return; try { const r = await artImport(f); toast(`${r.c} article(s) importé(s)${r.skip ? `, ${r.skip} ligne(s) ignorée(s) (vides ou déjà présentes)` : ''}.`, 'ok'); render(); } catch (e) { toast(e.message, 'err'); } },
+  'fin-f': el => { FIN.f[el.dataset.finf] = el.value; render(); },
+  'fin-file': async el => { const k = el.dataset.finfile, E = FIN.edit; if (!E) return; for (const f of Array.from(el.files)) { if (f.size > 8 * 1024 * 1024) { toast(`${f.name} dépasse 8 Mo.`, 'err'); continue; } const d = { name: f.name, size: f.size, type: f.type, data: await readFile(f) }; if (k === 'docs') E.docs.push(d); else E[k] = d; } el.value = ''; finDocsRefresh(); },
   'push-auto': el => ACT['push-auto'](el),
   'mem-import': async el => { const f = el.files[0]; el.value = ''; if (!f) return; try { const rows = await readMemberFile(f); if (rows.length < 2) return toast('Le fichier ne contient aucune ligne de membre.', 'err'); IMPORT = { name: f.name, plan: importPlan(rows) }; importModal(); } catch (e) { toast('Lecture du fichier impossible : ' + e.message, 'err'); } },
   'cf-pack': () => { cfCollect(); render(); },
@@ -3192,6 +3222,22 @@ const CHANGE = {
 const fval = (f, n) => { const e = f.elements.namedItem(n); return e ? (e.type === 'checkbox' ? e.checked : String(e.value || '').trim()) : ''; };
 const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 const FORMS = {
+  'journal-cfg': async f => { const o = {}; ['name', 'short', 'issn', 'eissn', 'periodicity', 'asjp', 'submit', 'instructions', 'editor', 'description', 'cover'].forEach(k => o[k] = fval(f, k));
+    ['asjp', 'submit', 'instructions'].forEach(k => { if (o[k] && !/^https?:\/\//.test(o[k])) o[k] = 'https://' + o[k]; });
+    DB.data.pages = DB.data.pages || {}; DB.data.pages.journal = o; audit('modification', 'pages', 'journal', 'Configuration de la revue'); DB.save(); toast('Configuration de la revue enregistrée.', 'ok'); render(); },
+  fin: async f => { const E = FIN.edit, e = $('#fin-err'); const o = {}; ['date', 'amount', 'status', 'category', 'eventId', 'label', 'party', 'method', 'chequeNo', 'bank', 'reference', 'invoiceNo', 'note'].forEach(k => o[k] = fval(f, k));
+    o.amount = Math.round(parseFloat(String(o.amount).replace(',', '.')) * 100) / 100; if (!o.date) return e.textContent = 'Indiquez la date.'; if (!(o.amount > 0)) return e.textContent = 'Indiquez un montant supérieur à zéro.'; if (!o.label) return e.textContent = 'Indiquez un libellé.'; if (!o.category) return e.textContent = 'Choisissez une catégorie.';
+    if (o.method === 'Chèque' && !o.chequeNo) toast('Pensez au numéro de chèque.', 'err');
+    Object.assign(o, { kind: E.kind, invoice: E.invoice, chequeCopy: E.chequeCopy, docs: E.docs });
+    if (E.id) await API.update('finances', E.id, o); else await API.create('finances', { ...o, createdBy: Auth.user().email });
+    if (SERVER) { const r = await SYNC.flush(); if (r.rejected.some(x => x.c === 'finances')) return e.textContent = 'Enregistrement refusé par le serveur.'; }
+    closeModal(); FIN.edit = null; toast((E.kind === 'recette' ? 'Recette' : 'Dépense') + ' enregistrée.', 'ok'); render(); },
+  'fin-config': async f => { const lines = k => String(fval(f, k)).split('\n').map(x => x.trim()).filter(Boolean);
+    const cfg = { methods: lines('methods'), incomeCats: lines('incomeCats'), expenseCats: lines('expenseCats'), openingBalance: parseFloat(fval(f, 'openingBalance')) || 0, openingDate: fval(f, 'openingDate'),
+      suppliers: lines('suppliers').map(l => { const [name, activity, phone, email, nif, rib] = l.split('|').map(x => (x || '').trim()); return { name, activity, phone, email, nif, rib }; }).filter(x => x.name) };
+    ['methods', 'incomeCats', 'expenseCats'].forEach(k => { if (!cfg[k].length) cfg[k] = FIN_DEF[k].slice(); });
+    if (Q.get('finances', FIN_CFG_ID)) await API.update('finances', FIN_CFG_ID, { kind: 'config', cfg }); else await API.create('finances', { id: FIN_CFG_ID, kind: 'config', cfg });
+    toast('Configuration de la trésorerie enregistrée.', 'ok'); render(); },
   company: async f => {
     cfCollect(); const S = CFORM, e = $('#cf-err'); if (fval(f, 'website')) return;
     const pack = adhPacks().find(x => x.id === S.packId);
@@ -3382,6 +3428,303 @@ async function pushStatsLoad() { const el = $('#ps-count'); if (!el) return; if 
       <button class="btn btn-primary btn-sm" data-act="push-send">Envoyer la notification</button></div>` + _An(q); };
 }
 /* =====================================================================
+   TRÉSORERIE (trésorier et super admin) et BILAN MORAL (secrétaire général et super admin)
+   ===================================================================== */
+const FIN_DEF = {
+  methods: ['Espèces', 'Chèque', 'Virement bancaire', 'Versement CCP', 'Carte / TPE', 'Edahabia / CIB', 'Autre'],
+  incomeCats: ['Sponsoring', 'Inscriptions', 'Adhésions', 'Dons et subventions', 'Formations', 'Autre recette'],
+  expenseCats: ['Location de salle', 'Restauration', 'Hébergement', 'Transport et billets', 'Impression et signalétique', 'Communication', 'Matériel et logistique', 'Honoraires et prestations', 'Frais bancaires', 'Fournitures', 'Autre dépense'],
+  suppliers: [], openingBalance: 0, openingDate: ''
+};
+const FIN_CFG_ID = 'fin-config';
+const finCfg = () => ({ ...FIN_DEF, ...((Q.get('finances', FIN_CFG_ID) || {}).cfg || {}) });
+const finTx = () => Q.col('finances').filter(x => x.id !== FIN_CFG_ID && (x.kind === 'recette' || x.kind === 'depense'));
+const DA2 = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(+n || 0) + ' DA';
+const finEvName = id => { const e = id && Q.get('events', id); return e ? L(e.title) : ''; };
+let FIN = { f: { from: '', to: '', kind: '', cat: '', ev: '', method: '', q: '' }, view: 'dash' };
+function finRange(list, from, to) { return list.filter(x => (!from || x.date >= from) && (!to || x.date <= to)); }
+function finFiltered() { const f = FIN.f, q = (f.q || '').toLowerCase();
+  return finRange(finTx(), f.from, f.to).filter(x => (!f.kind || x.kind === f.kind) && (!f.cat || x.category === f.cat) && (!f.ev || (f.ev === '__none' ? !x.eventId : x.eventId === f.ev)) && (!f.method || x.method === f.method)
+    && (!q || [x.label, x.party, x.reference, x.chequeNo, x.invoiceNo, x.category, finEvName(x.eventId)].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '')); }
+const finSum = (l, k) => l.filter(x => !k || x.kind === k).reduce((t, x) => t + (+x.amount || 0), 0);
+function finBalanceAt(date) { const c = finCfg(); return (+c.openingBalance || 0) + finTx().filter(x => x.status !== 'en_attente' && (!date || x.date <= date) && (!c.openingDate || x.date >= c.openingDate)).reduce((t, x) => t + (x.kind === 'recette' ? 1 : -1) * (+x.amount || 0), 0); }
+const finDocs = x => [x.invoice && { ...x.invoice, role: x.kind === 'recette' ? 'Reçu / justificatif' : 'Facture' }, x.chequeCopy && { ...x.chequeCopy, role: 'Copie du chèque' }, ...(x.docs || []).map(d => ({ ...d, role: 'Document' }))].filter(Boolean);
+const finBars = (pairs, fmt = DA2, color = '#4B2A6F') => { const mx = Math.max(1, ...pairs.map(p => Math.abs(p[1]))); return pairs.length ? `<div class="bars" style="display:grid;gap:7px">${pairs.map(([k, v, c]) => `<div style="display:grid;grid-template-columns:minmax(120px,34%) 1fr 120px;gap:8px;align-items:center" class="small"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(k)}">${esc(k)}</span><span style="background:#F1EDF6;border-radius:99px;height:10px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(Math.abs(v) / mx * 100)}%;background:${c || color};border-radius:99px"></i></span><b style="text-align:right;font-variant-numeric:tabular-nums">${fmt(v)}</b></div>`).join('')}</div>` : '<p class="small muted">Aucune donnée sur la période.</p>'; };
+const finGroup = (l, key) => { const o = {}; l.forEach(x => { const k = key(x) || 'Non renseigné'; o[k] = (o[k] || 0) + (+x.amount || 0); }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+const finKpi = (n, l, cls = '') => `<div class="kpi ${cls}"><b style="font-size:1.35rem">${n}</b><span>${l}</span></div>`;
+
+function finFilters() { const f = FIN.f, c = finCfg(), evs = Q.col('events').slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  return `<div class="filters" style="flex-wrap:wrap">
+    <label class="small flex" style="gap:6px">Du <input type="date" data-act-change="fin-f" data-finf="from" value="${esc(f.from)}" style="width:auto;min-height:36px"></label><label class="small flex" style="gap:6px">au <input type="date" data-act-change="fin-f" data-finf="to" value="${esc(f.to)}" style="width:auto;min-height:36px"></label>
+    <div class="seg">${[['', 'Tout'], ['year', 'Cette année'], ['month', 'Ce mois'], ['quarter', 'Ce trimestre']].map(([k, l]) => `<a href="#" data-act="fin-period" data-v="${k}">${l}</a>`).join('')}</div>
+    <select data-act-change="fin-f" data-finf="kind" aria-label="Type"><option value="">Recettes et dépenses</option><option value="recette" ${f.kind === 'recette' ? 'selected' : ''}>Recettes</option><option value="depense" ${f.kind === 'depense' ? 'selected' : ''}>Dépenses</option></select>
+    <select data-act-change="fin-f" data-finf="cat" aria-label="Catégorie"><option value="">Catégorie : toutes</option>${[...c.incomeCats, ...c.expenseCats].map(x => `<option ${f.cat === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <select data-act-change="fin-f" data-finf="ev" aria-label="Événement"><option value="">Événement : tous</option><option value="__none" ${f.ev === '__none' ? 'selected' : ''}>Hors événement (fonctionnement)</option>${evs.map(e => `<option value="${e.id}" ${f.ev === e.id ? 'selected' : ''}>${esc(L(e.title))}</option>`).join('')}</select>
+    <select data-act-change="fin-f" data-finf="method" aria-label="Moyen de paiement"><option value="">Moyen : tous</option>${c.methods.map(x => `<option ${f.method === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    <input type="search" data-act-change="fin-f" data-finf="q" value="${esc(f.q)}" placeholder="Libellé, tiers, n° de chèque, facture…" style="max-width:240px"></div>`; }
+
+A.finance = () => {
+  const v = FIN.view, tabs = [['dash', 'Tableau de bord'], ['tx', 'Recettes et dépenses'], ['events', 'Par événement'], ['report', 'Bilan financier'], ['config', 'Configuration']];
+  const head = adminHead('Trésorerie de l’association', 'Accès réservé au trésorier (et au super admin). Recettes, dépenses, pièces justificatives et bilan financier.', `<button class="btn btn-sm btn-outline" data-act="fin-new" data-k="recette">+ Recette</button><button class="btn btn-sm btn-primary" data-act="fin-new" data-k="depense">+ Dépense</button>`) +
+    `<div class="seg" style="margin-bottom:14px">${tabs.map(([k, l]) => `<a href="#" data-act="fin-view" data-v="${k}" class="${v === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+  if (v === 'config') return head + finConfigView();
+  if (v === 'report') return head + finReportView();
+  const L0 = finFiltered(), rec = finSum(L0, 'recette'), dep = finSum(L0, 'depense'), pend = L0.filter(x => x.status === 'en_attente'), noDoc = L0.filter(x => x.kind === 'depense' && !finDocs(x).length);
+  if (v === 'tx') {
+    EXPORTS.finance = { rows: L0, name: 'Tresorerie ASCo', cols: [['Date', x => x.date], ['Type', x => x.kind === 'recette' ? 'Recette' : 'Dépense'], ['Catégorie', x => x.category], ['Libellé', x => x.label], ['Tiers', x => x.party], ['Événement', x => finEvName(x.eventId)], ['Moyen', x => x.method], ['N° chèque', x => x.chequeNo], ['Banque', x => x.bank], ['Référence', x => x.reference], ['N° facture', x => x.invoiceNo], ['Recette (DA)', x => x.kind === 'recette' ? x.amount : ''], ['Dépense (DA)', x => x.kind === 'depense' ? x.amount : ''], ['Statut', x => x.status === 'en_attente' ? 'En attente' : 'Réglé'], ['Pièces', x => finDocs(x).length]] };
+    return head + finFilters() + `<div class="flex between mb"><span class="small muted">${L0.length} opération(s) · recettes <b>${DA2(rec)}</b> · dépenses <b>${DA2(dep)}</b> · résultat <b style="color:${rec - dep < 0 ? '#B0435A' : '#1E6B4E'}">${DA2(rec - dep)}</b></span><div class="flex" style="gap:6px"><button class="btn btn-sm btn-ghost" data-act="fin-import">Importer les encaissements (adhésions, entreprises, congrès)</button>${exportBtns('finance')}</div></div>
+      <div class="table-wrap"><table class="t"><thead><tr><th>Date</th><th>Libellé</th><th>Catégorie</th><th>Événement</th><th>Moyen</th><th style="text-align:right">Montant</th><th>Pièces</th><th></th></tr></thead><tbody>${L0.map(x => `<tr><td class="small" style="white-space:nowrap">${fmtDate(x.date)}</td><td><b>${esc(x.label || '—')}</b><div class="xs muted">${esc([x.party, x.invoiceNo && 'Facture ' + x.invoiceNo, x.chequeNo && 'Chèque n° ' + x.chequeNo].filter(Boolean).join(' · '))}</div>${x.status === 'en_attente' ? '<span class="chip warn">En attente</span>' : ''}${x.source ? `<span class="xs muted"> · import ${esc(x.source)}</span>` : ''}</td>
+        <td class="small">${esc(x.category || '')}</td><td class="small">${esc(finEvName(x.eventId) || '—')}</td><td class="small">${esc(x.method || '')}</td>
+        <td style="text-align:right;white-space:nowrap;font-weight:600;color:${x.kind === 'recette' ? '#1E6B4E' : '#B0435A'}">${x.kind === 'recette' ? '+' : '−'} ${DA2(x.amount)}</td>
+        <td class="small">${finDocs(x).length ? finDocs(x).map((d, i) => `<a href="#" data-act="fin-doc" data-id="${x.id}" data-i="${i}" title="${esc(d.role + ' : ' + d.name)}">📎</a>`).join(' ') : (x.kind === 'depense' ? '<span class="chip err">manquante</span>' : '—')}</td>
+        <td class="actions"><button class="btn btn-sm btn-outline" data-act="fin-edit" data-id="${x.id}">Modifier</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">Aucune opération sur cette sélection.</td></tr>'}</tbody></table></div>`;
+  }
+  if (v === 'events') { const evIds = [...new Set(L0.map(x => x.eventId || ''))];
+    const rows = evIds.map(id => { const l = L0.filter(x => (x.eventId || '') === id), r = finSum(l, 'recette'), d = finSum(l, 'depense'); return { id, name: id ? finEvName(id) || id : 'Fonctionnement (hors événement)', r, d, n: l.length }; }).sort((a, b) => b.r + b.d - a.r - a.d);
+    return head + finFilters() + `<div class="table-wrap"><table class="t"><thead><tr><th>Événement</th><th>Opérations</th><th style="text-align:right">Recettes</th><th style="text-align:right">Dépenses</th><th style="text-align:right">Résultat</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${r.n}</td><td style="text-align:right">${DA2(r.r)}</td><td style="text-align:right">${DA2(r.d)}</td><td style="text-align:right;font-weight:700;color:${r.r - r.d < 0 ? '#B0435A' : '#1E6B4E'}">${DA2(r.r - r.d)}</td><td class="actions"><button class="btn btn-sm btn-ghost" data-act="fin-evsel" data-v="${r.id || '__none'}">Détail</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Aucune opération.</td></tr>'}</tbody></table></div>`; }
+  /* Tableau de bord */
+  const months = []; { const ref = FIN.f.to ? new Date(FIN.f.to + 'T12:00') : new Date(); ref.setDate(1); for (let i = 11; i >= 0; i--) { const d = new Date(ref); d.setMonth(ref.getMonth() - i); months.push(d.toISOString().slice(0, 7)); } }
+  const mx = Math.max(1, ...months.map(m => Math.max(finSum(L0.filter(x => x.date.slice(0, 7) === m), 'recette'), finSum(L0.filter(x => x.date.slice(0, 7) === m), 'depense'))));
+  const chart = `<div style="display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:170px;padding-top:8px">${months.map(m => { const r = finSum(L0.filter(x => x.date.slice(0, 7) === m), 'recette'), d = finSum(L0.filter(x => x.date.slice(0, 7) === m), 'depense'); return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end" title="${m} : recettes ${DA2(r)}, dépenses ${DA2(d)}"><div style="display:flex;gap:2px;align-items:flex-end;height:140px"><i style="width:9px;background:#2E8B6A;border-radius:3px 3px 0 0;height:${Math.round(r / mx * 140)}px"></i><i style="width:9px;background:#B0435A;border-radius:3px 3px 0 0;height:${Math.round(d / mx * 140)}px"></i></div><span class="xs muted">${new Date(m + '-01T12:00').toLocaleDateString('fr-FR', { month: 'short' })}</span></div>`; }).join('')}</div><p class="xs muted"><span style="color:#2E8B6A">■</span> Recettes · <span style="color:#B0435A">■</span> Dépenses</p>`;
+  return head + finFilters() + `<div class="kpis">${finKpi(DA2(finBalanceAt(FIN.f.to || '')), 'Solde de trésorerie' + (FIN.f.to ? ' au ' + fmtDate(FIN.f.to) : ' actuel'))}${finKpi(DA2(rec), 'Recettes (sélection)')}${finKpi(DA2(dep), 'Dépenses (sélection)')}${finKpi(DA2(rec - dep), 'Résultat (sélection)', rec - dep < 0 ? 'err' : 'ok')}</div>
+    <div class="kpis">${finKpi(L0.length, 'Opérations')}${finKpi(pend.length + ' · ' + DA2(finSum(pend)), 'En attente de règlement', pend.length ? 'warn' : '')}${finKpi(noDoc.length, 'Dépenses sans pièce justificative', noDoc.length ? 'err' : '')}${finKpi(new Set(L0.filter(x => x.eventId).map(x => x.eventId)).size, 'Événements concernés')}</div>
+    <div class="panel"><h3>Recettes et dépenses par mois</h3>${chart}</div>
+    <div class="grid g2"><div class="panel"><h3>Recettes par catégorie</h3>${finBars(finGroup(L0.filter(x => x.kind === 'recette'), x => x.category), DA2, '#2E8B6A')}</div><div class="panel"><h3>Dépenses par catégorie</h3>${finBars(finGroup(L0.filter(x => x.kind === 'depense'), x => x.category), DA2, '#B0435A')}</div>
+    <div class="panel"><h3>Résultat par événement</h3>${finBars([...new Set(L0.map(x => x.eventId || ''))].map(id => { const l = L0.filter(x => (x.eventId || '') === id), r = finSum(l, 'recette') - finSum(l, 'depense'); return [id ? finEvName(id) : 'Fonctionnement', r, r < 0 ? '#B0435A' : '#2E8B6A']; }).sort((a, b) => b[1] - a[1]))}</div>
+    <div class="panel"><h3>Par moyen de paiement</h3>${finBars(finGroup(L0, x => x.method))}</div>
+    <div class="panel"><h3>Principaux prestataires (dépenses)</h3>${finBars(finGroup(L0.filter(x => x.kind === 'depense'), x => x.party).slice(0, 8), DA2, '#B0435A')}</div>
+    <div class="panel"><h3>Principaux payeurs (recettes)</h3>${finBars(finGroup(L0.filter(x => x.kind === 'recette'), x => x.party).slice(0, 8), DA2, '#2E8B6A')}</div></div>`;
+};
+
+function finEdit(id, kind) { const c = finCfg(), x = id ? { ...Q.get('finances', id) } : { kind, date: TODAY(), status: 'regle', method: c.methods[0] }; if (!x.kind) return;
+  const cats = x.kind === 'recette' ? c.incomeCats : c.expenseCats, evs = Q.col('events').slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const docLine = (d, k) => d ? `<div class="small">📎 <a href="#" data-act="fin-doc-tmp" data-k="${k}">${esc(d.name)}</a> <button type="button" class="btn btn-sm btn-ghost" data-act="fin-doc-rm" data-k="${k}">Retirer</button></div>` : '';
+  FIN.edit = { id: id || '', kind: x.kind, invoice: x.invoice || null, chequeCopy: x.chequeCopy || null, docs: (x.docs || []).slice() };
+  openModal((id ? 'Modifier ' : 'Nouvelle ') + (x.kind === 'recette' ? 'recette' : 'dépense'), `<form id="finForm" data-form="fin" novalidate>
+    <div class="row3"><div class="field"><label class="req">Date</label><input type="date" name="date" value="${esc(x.date || TODAY())}" required></div><div class="field"><label class="req">Montant (DA)</label><input type="number" name="amount" step="0.01" min="0" value="${esc(x.amount || '')}" required></div>
+    <div class="field"><label>Statut</label><select name="status"><option value="regle" ${x.status !== 'en_attente' ? 'selected' : ''}>${x.kind === 'recette' ? 'Encaissé' : 'Payé'}</option><option value="en_attente" ${x.status === 'en_attente' ? 'selected' : ''}>En attente</option></select></div></div>
+    <div class="row2"><div class="field"><label class="req">Catégorie</label><select name="category" required><option value="">Choisir…</option>${cats.map(k => `<option ${x.category === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+    <div class="field"><label>Événement lié</label><select name="eventId"><option value="">Aucun (fonctionnement de l’association)</option>${evs.map(e => `<option value="${e.id}" ${x.eventId === e.id ? 'selected' : ''}>${esc(L(e.title))}${e.date ? ' (' + fmtDate(e.date) + ')' : ''}</option>`).join('')}</select></div></div>
+    <div class="field"><label class="req">Libellé</label><input name="label" value="${esc(x.label || '')}" required placeholder="${x.kind === 'recette' ? 'Ex. : Sponsoring Labo Alpha — palier CENTELLA' : 'Ex. : Location salle plénière ICC 2027'}"></div>
+    <div class="row2"><div class="field"><label>${x.kind === 'recette' ? 'Payeur (entreprise, membre…)' : 'Prestataire / bénéficiaire'}</label><input name="party" list="fin-sup" value="${esc(x.party || '')}"><datalist id="fin-sup">${c.suppliers.map(s => `<option value="${esc(s.name)}">`).join('')}</datalist></div>
+    <div class="field"><label>Moyen de paiement</label><select name="method">${c.methods.map(k => `<option ${x.method === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div></div>
+    <div class="row3"><div class="field"><label>N° de chèque</label><input name="chequeNo" value="${esc(x.chequeNo || '')}"></div><div class="field"><label>Banque</label><input name="bank" value="${esc(x.bank || '')}"></div><div class="field"><label>Référence (virement, reçu…)</label><input name="reference" value="${esc(x.reference || '')}"></div></div>
+    <div class="row2"><div class="field"><label>N° de facture / reçu</label><input name="invoiceNo" value="${esc(x.invoiceNo || '')}"></div><div class="field"><label>Note</label><input name="note" value="${esc(x.note || '')}"></div></div>
+    <h4 style="font-family:var(--sans);font-size:.9rem;margin:10px 0 6px">Pièces justificatives (PDF, JPG, PNG — 8 Mo maximum chacune)</h4>
+    <div class="row3"><div class="field"><label>${x.kind === 'recette' ? 'Reçu / justificatif' : 'Facture'}</label><input type="file" data-act-change="fin-file" data-finfile="invoice" accept=".pdf,.jpg,.jpeg,.png,.webp"><div id="fd-invoice">${docLine(FIN.edit.invoice, 'invoice')}</div></div>
+    <div class="field"><label>Copie du chèque</label><input type="file" data-act-change="fin-file" data-finfile="chequeCopy" accept=".pdf,.jpg,.jpeg,.png,.webp"><div id="fd-chequeCopy">${docLine(FIN.edit.chequeCopy, 'chequeCopy')}</div></div>
+    <div class="field"><label>Autres documents</label><input type="file" data-act-change="fin-file" data-finfile="docs" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"><div id="fd-docs">${FIN.edit.docs.map((d, i) => docLine(d, 'docs:' + i)).join('')}</div></div></div>
+    <p class="err-msg" id="fin-err"></p></form>`,
+    `${id ? `<button class="btn btn-danger" data-act="fin-del" data-id="${id}">Supprimer</button>` : ''}<button class="btn btn-outline" data-act="close-modal">Annuler</button><button class="btn btn-primary" form="finForm">Enregistrer</button>`, { wide: true });
+}
+function finDocsRefresh() { const E = FIN.edit; if (!E) return; const line = (d, k) => d ? `<div class="small">📎 <a href="#" data-act="fin-doc-tmp" data-k="${k}">${esc(d.name)}</a> <button type="button" class="btn btn-sm btn-ghost" data-act="fin-doc-rm" data-k="${k}">Retirer</button></div>` : '';
+  const a = $('#fd-invoice'), b = $('#fd-chequeCopy'), c = $('#fd-docs'); if (a) a.innerHTML = line(E.invoice, 'invoice'); if (b) b.innerHTML = line(E.chequeCopy, 'chequeCopy'); if (c) c.innerHTML = E.docs.map((d, i) => line(d, 'docs:' + i)).join(''); }
+function finOpenDoc(d) { if (!d || !d.data) return toast('Document indisponible.', 'err'); const a = document.createElement('a'); a.href = d.data; a.target = '_blank'; a.rel = 'noopener'; if (/^data:/.test(d.data)) a.download = d.name || 'piece'; document.body.appendChild(a); a.click(); a.remove(); }
+
+function finConfigView() { const c = finCfg(); const ta = (k, l, h) => `<div class="field"><label>${l}</label><textarea name="${k}" rows="6">${esc(c[k].join('\n'))}</textarea><span class="hint">${h}</span></div>`;
+  return `<form class="panel" data-form="fin-config" novalidate><h3>Moyens de paiement et catégories</h3><div class="grid g3">${ta('methods', 'Moyens de paiement', 'Un par ligne.')}${ta('incomeCats', 'Catégories de recettes', 'Un par ligne (Sponsoring, Inscriptions, Adhésions…).')}${ta('expenseCats', 'Catégories de dépenses', 'Un par ligne.')}</div>
+    <h3 class="mt">Solde d’ouverture</h3><div class="row2"><div class="field"><label>Solde en caisse et en banque (DA)</label><input type="number" step="0.01" name="openingBalance" value="${esc(c.openingBalance || 0)}"></div><div class="field"><label>À la date du</label><input type="date" name="openingDate" value="${esc(c.openingDate || '')}"></div></div>
+    <h3 class="mt">Prestataires</h3><p class="small muted">Proposés à la saisie des dépenses. Une ligne par prestataire : <b>Nom | Activité | Téléphone | E-mail | NIF | RIB</b>.</p>
+    <div class="field"><textarea name="suppliers" rows="8" placeholder="Hôtel El Aurassi | Salle et restauration | 021 00 00 00 | contact@hotel.dz | 000000000000000 | ">${esc(c.suppliers.map(s => [s.name, s.activity, s.phone, s.email, s.nif, s.rib].map(v => v || '').join(' | ')).join('\n'))}</textarea></div>
+    ${c.suppliers.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Prestataire</th><th>Activité</th><th>Contact</th><th style="text-align:right">Total payé</th></tr></thead><tbody>${c.suppliers.map(s => `<tr><td><b>${esc(s.name)}</b><div class="xs muted">${esc([s.nif && 'NIF ' + s.nif, s.rib && 'RIB ' + s.rib].filter(Boolean).join(' · '))}</div></td><td class="small">${esc(s.activity || '')}</td><td class="small">${esc([s.phone, s.email].filter(Boolean).join(' · '))}</td><td style="text-align:right">${DA2(finSum(finTx().filter(x => x.kind === 'depense' && x.party === s.name)))}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <button class="btn btn-primary mt">Enregistrer la configuration</button></form>`; }
+
+/* ---------- Bilan financier : PDF et Word sur une période ---------- */
+function finReportView() { const y = new Date().getFullYear();
+  return `<div class="panel"><h3>Bilan financier sur une période</h3><p class="small muted">Entrées, sorties, solde, détail par catégorie et par événement, liste des opérations avec les pièces justificatives numérotées (PJ-001…).</p>
+   <div class="row3"><div class="field"><label>Du</label><input type="date" id="fr-from" value="${FIN.f.from || y + '-01-01'}"></div><div class="field"><label>Au</label><input type="date" id="fr-to" value="${FIN.f.to || TODAY()}"></div><div class="field"><label>Événement</label><select id="fr-ev"><option value="">Toute l’association</option>${Q.col('events').slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(e => `<option value="${e.id}">${esc(L(e.title))}</option>`).join('')}</select></div></div>
+   <label class="check"><input type="checkbox" id="fr-img" checked> Joindre au PDF les pièces justificatives en image (factures et chèques scannés)</label>
+   <div class="flex mt" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-act="fin-report" data-v="pdf">Télécharger le PDF</button><button class="btn btn-outline" data-act="fin-report" data-v="doc">Télécharger en Word</button><button class="btn btn-ghost" data-act="fin-report" data-v="zip">Pièces justificatives (ZIP)</button></div></div>`; }
+function finReportData(from, to, ev) { const c = finCfg(), all = finRange(finTx(), from, to).filter(x => !ev || x.eventId === ev).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  let n = 0; const pj = []; all.forEach(x => { x._pj = finDocs(x).map(d => { n++; const code = 'PJ-' + String(n).padStart(3, '0'); pj.push({ code, tx: x, doc: d }); return code; }); });
+  const opening = ev ? 0 : finBalanceAt(from ? addDays(from, -1) : ''), rec = finSum(all.filter(x => x.status !== 'en_attente'), 'recette'), dep = finSum(all.filter(x => x.status !== 'en_attente'), 'depense');
+  return { c, all, pj, opening, rec, dep, closing: opening + rec - dep, pendR: finSum(all.filter(x => x.status === 'en_attente'), 'recette'), pendD: finSum(all.filter(x => x.status === 'en_attente'), 'depense'),
+    byCatR: finGroup(all.filter(x => x.kind === 'recette'), x => x.category), byCatD: finGroup(all.filter(x => x.kind === 'depense'), x => x.category),
+    byEv: [...new Set(all.map(x => x.eventId || ''))].map(id => { const l = all.filter(x => (x.eventId || '') === id); return [id ? finEvName(id) : 'Fonctionnement (hors événement)', finSum(l, 'recette'), finSum(l, 'depense')]; }), ev: ev ? finEvName(ev) : '' }; }
+const periodLabel = (from, to) => `du ${fmtDate(from)} au ${fmtDate(to)}`;
+const nf = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(+n || 0).replace(/[\u202f\u00a0]/g, ' ');
+async function finReportPDF(from, to, ev, withImg) {
+  const D = finReportData(from, to, ev), pm = await loadPdfMake(), V = '#4B2A6F';
+  const tbl = (head, rows, widths, foot) => ({ table: { headerRows: 1, widths, body: [head.map(h => ({ text: h, bold: true, color: '#fff', fillColor: V })), ...rows, ...(foot ? [foot.map(f => ({ text: f, bold: true, fillColor: '#EFE9F7' }))] : [])] }, layout: { hLineColor: () => '#E2DCEB', vLineColor: () => '#E2DCEB' }, margin: [0, 4, 0, 12], fontSize: 9 });
+  const content = [{ text: 'ASCo — Algerian Society of Cosmetology', color: V, bold: true, fontSize: 11 }, { text: 'BILAN FINANCIER' + (D.ev ? ' — ' + D.ev : ''), fontSize: 20, bold: true, margin: [0, 6, 0, 0] }, { text: 'Période ' + periodLabel(from, to), color: '#645D7C', margin: [0, 2, 0, 14] },
+    tbl(['Synthèse', 'Montant (DA)'], [...(D.ev ? [] : [['Solde au début de la période', nf(D.opening)]]), ['Total des entrées (encaissées)', nf(D.rec)], ['Total des sorties (payées)', nf(D.dep)], ['Résultat de la période', nf(D.rec - D.dep)], ...(D.ev ? [] : [['Solde à la fin de la période', nf(D.closing)]]), ['Entrées en attente', nf(D.pendR)], ['Sorties en attente', nf(D.pendD)]].map(r => [r[0], { text: r[1], alignment: 'right' }]), ['*', 110]),
+    { text: 'Entrées par catégorie', bold: true, fontSize: 12 }, tbl(['Catégorie', 'Montant (DA)'], D.byCatR.map(r => [r[0], { text: nf(r[1]), alignment: 'right' }]), ['*', 110], ['Total', { text: nf(finSum(D.all, 'recette')), alignment: 'right' }]),
+    { text: 'Sorties par catégorie', bold: true, fontSize: 12 }, tbl(['Catégorie', 'Montant (DA)'], D.byCatD.map(r => [r[0], { text: nf(r[1]), alignment: 'right' }]), ['*', 110], ['Total', { text: nf(finSum(D.all, 'depense')), alignment: 'right' }]),
+    ...(D.ev ? [] : [{ text: 'Par événement', bold: true, fontSize: 12 }, tbl(['Événement', 'Entrées', 'Sorties', 'Résultat'], D.byEv.map(r => [r[0], { text: nf(r[1]), alignment: 'right' }, { text: nf(r[2]), alignment: 'right' }, { text: nf(r[1] - r[2]), alignment: 'right' }]), ['*', 80, 80, 80])]),
+    { text: 'Détail des opérations', bold: true, fontSize: 12, pageBreak: 'before' },
+    tbl(['Date', 'Libellé / tiers', 'Catégorie', 'Moyen / n°', 'Entrée', 'Sortie', 'PJ'], D.all.map(x => [fmtDate(x.date), (x.label || '') + (x.party ? '\n' + x.party : '') + (x.status === 'en_attente' ? '\n(en attente)' : ''), x.category || '', (x.method || '') + (x.chequeNo ? '\nChèque ' + x.chequeNo : '') + (x.invoiceNo ? '\nFact. ' + x.invoiceNo : ''), { text: x.kind === 'recette' ? nf(x.amount) : '', alignment: 'right' }, { text: x.kind === 'depense' ? nf(x.amount) : '', alignment: 'right' }, (x._pj || []).join(', ') || (x.kind === 'depense' ? 'manquante' : '')]), [52, '*', 70, 72, 58, 58, 44], ['', 'Totaux', '', '', { text: nf(finSum(D.all, 'recette')), alignment: 'right' }, { text: nf(finSum(D.all, 'depense')), alignment: 'right' }, '']),
+    { text: 'Liste des pièces justificatives', bold: true, fontSize: 12 }, tbl(['N°', 'Pièce', 'Opération'], D.pj.map(p => [p.code, p.doc.role + ' — ' + (p.doc.name || ''), fmtDate(p.tx.date) + ' · ' + (p.tx.label || '') + ' · ' + nf(p.tx.amount) + ' DA']), [44, '*', '*']),
+    { columns: [{ text: 'Le Trésorier\n\n\n______________________', alignment: 'center' }, { text: 'Le Président\n\n\n______________________', alignment: 'center' }], margin: [0, 30, 0, 0] }];
+  if (withImg) { for (const p of D.pj) { if (!/^image\/(png|jpe?g)/.test(p.doc.type || '') && !/\.(png|jpe?g)$/i.test(p.doc.name || '')) continue; try { let src = p.doc.data; if (!/^data:/.test(src)) { const b = await (await fetch(src)).blob(); src = await readFile(b); } content.push({ text: p.code + ' — ' + p.doc.role + ' — ' + (p.tx.label || '') + ' (' + fmtDate(p.tx.date) + ')', bold: true, pageBreak: 'before', margin: [0, 0, 0, 8] }, { image: src, fit: [515, 700], alignment: 'center' }); } catch (e) { } } }
+  pm.createPdf({ pageSize: 'A4', pageMargins: [40, 40, 40, 44], defaultStyle: { fontSize: 10 }, footer: (cp, pc) => ({ text: `ASCo — Bilan financier ${periodLabel(from, to)} — page ${cp}/${pc}`, alignment: 'center', fontSize: 8, color: '#645D7C', margin: [0, 14, 0, 0] }), content }).download(`Bilan_financier_ASCo_${from}_${to}.pdf`);
+}
+function wordDoc(title, bodyHtml, file) { const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title)}</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>@page{size:21cm 29.7cm;margin:2cm}body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#241B33}h1{color:#4B2A6F;font-size:20pt;margin:0}h2{color:#4B2A6F;font-size:14pt;margin-top:18pt;border-bottom:1px solid #D6CFE4}table{border-collapse:collapse;width:100%;margin:6pt 0}th{background:#4B2A6F;color:#fff;text-align:left;padding:4pt;font-size:9.5pt}td{border:1px solid #D6CFE4;padding:4pt;font-size:9.5pt;vertical-align:top}.r{text-align:right}.tot td{font-weight:bold;background:#EFE9F7}.muted{color:#645D7C}</style></head><body>${bodyHtml}</body></html>`; download(file, '\ufeff' + html, 'application/msword'); }
+function finReportDOC(from, to, ev) { const D = finReportData(from, to, ev); const tr = cells => `<tr>${cells.map((c, i) => `<td${typeof c === 'number' ? ' class="r"' : ''}>${typeof c === 'number' ? nf(c) : esc(c)}</td>`).join('')}</tr>`;
+  const b = `<p class="muted"><b>ASCo — Algerian Society of Cosmetology</b></p><h1>Bilan financier${D.ev ? ' — ' + esc(D.ev) : ''}</h1><p class="muted">Période ${esc(periodLabel(from, to))}</p>
+   <h2>Synthèse</h2><table><tr><th>Poste</th><th>Montant (DA)</th></tr>${D.ev ? '' : tr(['Solde au début de la période', D.opening])}${tr(['Total des entrées (encaissées)', D.rec])}${tr(['Total des sorties (payées)', D.dep])}${tr(['Résultat de la période', D.rec - D.dep])}${D.ev ? '' : tr(['Solde à la fin de la période', D.closing])}${tr(['Entrées en attente', D.pendR])}${tr(['Sorties en attente', D.pendD])}</table>
+   <h2>Entrées par catégorie</h2><table><tr><th>Catégorie</th><th>Montant (DA)</th></tr>${D.byCatR.map(tr).join('')}<tr class="tot"><td>Total</td><td class="r">${nf(finSum(D.all, 'recette'))}</td></tr></table>
+   <h2>Sorties par catégorie</h2><table><tr><th>Catégorie</th><th>Montant (DA)</th></tr>${D.byCatD.map(tr).join('')}<tr class="tot"><td>Total</td><td class="r">${nf(finSum(D.all, 'depense'))}</td></tr></table>
+   ${D.ev ? '' : `<h2>Par événement</h2><table><tr><th>Événement</th><th>Entrées</th><th>Sorties</th><th>Résultat</th></tr>${D.byEv.map(r => tr([r[0], r[1], r[2], r[1] - r[2]])).join('')}</table>`}
+   <h2>Détail des opérations</h2><table><tr><th>Date</th><th>Libellé / tiers</th><th>Catégorie</th><th>Moyen / n°</th><th>Entrée</th><th>Sortie</th><th>PJ</th></tr>${D.all.map(x => `<tr><td>${esc(fmtDate(x.date))}</td><td>${esc(x.label || '')}${x.party ? '<br><span class="muted">' + esc(x.party) + '</span>' : ''}${x.status === 'en_attente' ? '<br><i>en attente</i>' : ''}</td><td>${esc(x.category || '')}</td><td>${esc(x.method || '')}${x.chequeNo ? '<br>Chèque ' + esc(x.chequeNo) : ''}${x.invoiceNo ? '<br>Fact. ' + esc(x.invoiceNo) : ''}</td><td class="r">${x.kind === 'recette' ? nf(x.amount) : ''}</td><td class="r">${x.kind === 'depense' ? nf(x.amount) : ''}</td><td>${esc((x._pj || []).join(', ') || (x.kind === 'depense' ? 'manquante' : ''))}</td></tr>`).join('')}<tr class="tot"><td></td><td>Totaux</td><td></td><td></td><td class="r">${nf(finSum(D.all, 'recette'))}</td><td class="r">${nf(finSum(D.all, 'depense'))}</td><td></td></tr></table>
+   <h2>Pièces justificatives</h2><table><tr><th>N°</th><th>Pièce</th><th>Opération</th></tr>${D.pj.map(p => tr([p.code, p.doc.role + ' — ' + (p.doc.name || ''), fmtDate(p.tx.date) + ' · ' + (p.tx.label || '') + ' · ' + nf(p.tx.amount) + ' DA'])).join('')}</table>
+   <p class="muted">Les pièces sont fournies dans l’archive ZIP « Pièces justificatives » sous leur numéro.</p><br><table style="border:0"><tr><td style="border:0;text-align:center">Le Trésorier<br><br><br>____________________</td><td style="border:0;text-align:center">Le Président<br><br><br>____________________</td></tr></table>`;
+  wordDoc('Bilan financier ASCo', b, `Bilan_financier_ASCo_${from}_${to}.doc`); }
+let JSZIP_P = null; const loadJSZip = () => window.JSZip ? Promise.resolve(window.JSZip) : JSZIP_P || (JSZIP_P = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = () => ok(window.JSZip); s.onerror = () => { JSZIP_P = null; ko(new Error('Bibliothèque ZIP indisponible')); }; document.head.appendChild(s); }));
+async function finReportZIP(from, to, ev) { const D = finReportData(from, to, ev); if (!D.pj.length) return toast('Aucune pièce justificative sur cette période.', 'err'); const Z = await loadJSZip(), z = new Z();
+  for (const p of D.pj) { try { const b = await (await fetch(p.doc.data)).blob(); const ext = ((p.doc.name || '').match(/\.[a-z0-9]{2,5}$/i) || [''])[0]; z.file(`${p.code} - ${(p.tx.label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .,()-]+/g, ' ').trim().slice(0, 60)}${ext}`, b); } catch (e) { } }
+  const blob = await z.generateAsync({ type: 'blob' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Pieces_justificatives_ASCo_${from}_${to}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+
+/* ---------- Import des encaissements déjà enregistrés sur la plateforme ---------- */
+async function finImport() { const have = new Set(finTx().map(x => x.sourceId).filter(Boolean)); let n = 0; const me = Auth.user().email;
+  Q.col('payments').filter(p => p.status === 'payé' && !have.has('pay:' + p.id)).forEach(p => { const mb = Q.col('members').find(m => m.userId === p.userId); const co = p.companyId && Q.get('companies', p.companyId);
+    DB.col('finances').push({ id: uid('fin'), kind: 'recette', date: p.date || TODAY(), amount: +p.amount || 0, category: 'Adhésions', label: co ? 'Adhésion entreprise — ' + co.name + (co.packName ? ' (' + co.packName + ')' : '') : 'Cotisation — ' + (memberName(mb) || p.payer || ''), party: co ? co.name : memberName(mb), method: p.method || '', reference: p.receipt || p.reference || '', status: 'regle', source: 'adhésions', sourceId: 'pay:' + p.id, createdAt: new Date().toISOString(), createdBy: me }); n++; });
+  let cg = 0; if (SERVER) { try { const r = await srv('ascoFinCongress'); const evId = (Q.col('events').find(e => e.id === 'ev-2icc') || {}).id || '';
+    (r.sponsors || []).forEach(s => { if (have.has('spon:' + s.id) || !(+s.paid)) return; DB.col('finances').push({ id: uid('fin'), kind: 'recette', date: s.date || TODAY(), amount: +s.paid, category: 'Sponsoring', label: 'Sponsoring ICC 2027 — ' + s.company + (s.num ? ' (' + s.num + ')' : ''), party: s.company, method: s.payMode || '', reference: s.contractNo || s.num || '', eventId: evId, status: 'regle', source: 'congrès', sourceId: 'spon:' + s.id, createdAt: new Date().toISOString(), createdBy: me }); cg++; });
+    (r.regDays || []).forEach(d => { if (have.has('reg:' + d.day + ':' + d.mode) ) return; DB.col('finances').push({ id: uid('fin'), kind: 'recette', date: d.day, amount: d.amount, category: 'Inscriptions', label: `Inscriptions ICC 2027 du ${fmtDate(d.day)} (${d.count} inscription${d.count > 1 ? 's' : ''})`, party: 'Participants', method: d.mode || '', eventId: evId, status: 'regle', source: 'congrès', sourceId: 'reg:' + d.day + ':' + d.mode, createdAt: new Date().toISOString(), createdBy: me }); cg++; });
+  } catch (e) { toast('Congrès : ' + e.message, 'err'); } }
+  if (!n && !cg) return toast('Rien de nouveau à importer : tous les encaissements sont déjà en trésorerie.');
+  audit('import', 'finances', '-', `${n} adhésion(s), ${cg} encaissement(s) du congrès`); DB.save(); toast(`${n + cg} recette(s) importée(s) (adhésions : ${n}, congrès : ${cg}).`, 'ok'); render(); }
+
+/* =====================================================================
+   BILAN MORAL (rapport d'activité) — secrétaire général et super admin
+   ===================================================================== */
+let BM = { from: new Date().getFullYear() + '-01-01', to: '' };
+A.bilan = () => { const s = (Q.settings().bilanMoral) || {};
+  return adminHead('Bilan moral (rapport d’activité)', 'Accès réservé au secrétaire général (et au super admin). Le rapport est calculé à partir des données du portail et du congrès sur la période choisie.') +
+   `<div class="panel"><div class="row3"><div class="field"><label>Du</label><input type="date" id="bm-from" value="${esc(BM.from)}"></div><div class="field"><label>Au</label><input type="date" id="bm-to" value="${esc(BM.to || TODAY())}"></div><div class="field"><label>Signataire</label><input id="bm-sign" value="${esc(s.sign || 'Le Secrétaire Général')}"></div></div>
+    <div class="field"><label>Introduction (mot du président ou du secrétaire général)</label><textarea id="bm-intro" rows="4">${esc(s.intro || '')}</textarea></div>
+    <div class="field"><label>Faits marquants et commentaires</label><textarea id="bm-facts" rows="4">${esc(s.facts || '')}</textarea></div>
+    <div class="field"><label>Perspectives</label><textarea id="bm-persp" rows="3">${esc(s.persp || '')}</textarea></div>
+    <div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn btn-outline" data-act="bm-preview">Aperçu des chiffres</button><button class="btn btn-primary" data-act="bm-dl" data-v="pdf">Télécharger le PDF</button><button class="btn btn-outline" data-act="bm-dl" data-v="doc">Télécharger en Word</button></div></div><div id="bm-out"></div>`; };
+async function bmData() { const from = $('#bm-from').value || '2000-01-01', to = $('#bm-to').value || TODAY(), inP = d => d && d.slice(0, 10) >= from && d.slice(0, 10) <= to;
+  const evs = Q.col('events').filter(e => inP(e.date) || (e.endDate && inP(e.endDate))).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const regs = Q.col('registrations'), certs = Q.col('certificates'), ms = Q.col('memberships');
+  const evRows = evs.map(e => ({ e, type: typeLabel(e.type), regs: regs.filter(r => r.eventId === e.id && r.status === 'confirmee').length, present: regs.filter(r => r.eventId === e.id && r.present).length, certs: certs.filter(c => c.eventId === e.id && !c.revoked).length }));
+  const byType = {}; evRows.forEach(r => { byType[r.type] = (byType[r.type] || 0) + 1; });
+  const newReq = ms.filter(m => inP(m.submittedAt)), validated = ms.filter(m => inP(m.validatedAt)), activeEnd = new Set(ms.filter(m => m.status === 'validee' && m.start && m.start <= to && m.end >= to).map(m => m.userId));
+  const byCat = {}; ms.filter(m => m.status === 'validee' && m.start && m.start <= to && m.end >= to).forEach(m => { const k = catName(m.categoryId); byCat[k] = (byCat[k] || 0) + 1; });
+  const byWil = {}; Q.col('members').filter(mb => activeEnd.has(mb.userId)).forEach(mb => { const k = mb.wilaya || mb.city || 'Non renseignée'; byWil[k] = (byWil[k] || 0) + 1; });
+  const comp = Q.col('companies').filter(c => inP(c.createdAt));
+  let icc = null; if (SERVER) { try { icc = (await srv('ascoCongress')).stats; } catch (e) { } }
+  return { from, to, evRows, byType, newReq: newReq.length, validated: validated.length, active: activeEnd.size, byCat, byWil, comp,
+    news: Q.col('news').filter(n => inP(n.date) && n.published !== false), docs: Q.col('documents').filter(d => inP(d.date)), pubs: Q.col('publications').filter(p => p.year && String(p.year) >= from.slice(0, 4) && String(p.year) <= to.slice(0, 4)), videos: Q.col('videos').filter(v => inP(v.date)), albums: Q.col('albums').filter(a => inP(a.date)),
+    nl: Q.col('newsletter').filter(n => inP(n.at)).length, nlTotal: Q.col('newsletter').length, msgs: Q.col('messages').filter(m => inP(m.at)), partners: Q.col('partners'), board: Q.col('board').slice().sort((a, b) => (a.order || 0) - (b.order || 0)), certsN: certs.filter(c => inP(c.issuedAt) && !c.revoked).length, icc,
+    intro: $('#bm-intro').value.trim(), facts: $('#bm-facts').value.trim(), persp: $('#bm-persp').value.trim(), sign: $('#bm-sign').value.trim() || 'Le Secrétaire Général' }; }
+function bmSaveTexts() { const s = { intro: ($('#bm-intro') || {}).value || '', facts: ($('#bm-facts') || {}).value || '', persp: ($('#bm-persp') || {}).value || '', sign: ($('#bm-sign') || {}).value || '' }; BM.from = ($('#bm-from') || {}).value || BM.from; BM.to = ($('#bm-to') || {}).value || ''; if (JSON.stringify(s) !== JSON.stringify(Q.settings().bilanMoral || {})) { DB.data.settings.bilanMoral = s; DB.save(); } }
+const kv = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
+function bmHtml(D) { const T = (h, rows) => `<table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td${typeof c === 'number' ? ' class="r"' : ''}>${esc(String(c))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${h.length}">Aucun élément sur la période.</td></tr>`}</table>`;
+  const p = x => x ? x.split('\n').filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('') : '';
+  return `<p class="muted"><b>ASCo — Algerian Society of Cosmetology</b> · « Former, informer, transformer. »</p><h1>Bilan moral — rapport d’activité</h1><p class="muted">Période ${esc(periodLabel(D.from, D.to))}</p>
+   ${D.intro ? `<h2>Introduction</h2>${p(D.intro)}` : ''}
+   <h2>1. Vie de l’association</h2>${T(['Indicateur', 'Valeur'], [['Membres à jour de cotisation au ' + fmtDate(D.to), D.active], ['Nouvelles demandes d’adhésion', D.newReq], ['Adhésions validées', D.validated], ['Adhésions entreprises (dossiers reçus)', D.comp.length], ['Nouveaux abonnés à la newsletter', D.nl + ' (total ' + D.nlTotal + ')'], ['Messages reçus via le site', D.msgs.length]])}
+   ${Object.keys(D.byCat).length ? `<p><b>Membres par catégorie :</b> ${kv(D.byCat).map(([k, v]) => esc(k) + ' ' + v).join(' · ')}</p>` : ''}${Object.keys(D.byWil).length ? `<p><b>Principales wilayas :</b> ${kv(D.byWil).slice(0, 10).map(([k, v]) => esc(k) + ' ' + v).join(' · ')}</p>` : ''}
+   <h2>2. Activités scientifiques et de formation</h2><p>${D.evRows.length} activité(s) sur la période${Object.keys(D.byType).length ? ' : ' + kv(D.byType).map(([k, v]) => v + ' ' + esc(k.toLowerCase())).join(', ') : ''}. ${D.certsN} certificat(s) délivré(s).</p>
+   ${T(['Date', 'Activité', 'Type', 'Lieu', 'Inscrits', 'Présents', 'Certificats'], D.evRows.map(r => [fmtDate(r.e.date) + (r.e.endDate && r.e.endDate !== r.e.date ? ' – ' + fmtDate(r.e.endDate) : ''), L(r.e.title), r.type, r.e.online ? 'En ligne' : (r.e.place || ''), r.regs, r.present, r.certs]))}
+   ${D.icc ? `<h2>3. Congrès ICC 2027</h2>${T(['Indicateur', 'Valeur'], [['Inscrits', (D.icc.registrations || {}).total || 0], ['Inscriptions réglées', (D.icc.registrations || {}).paid || 0], ['Résumés reçus', (D.icc.abstracts || {}).total || 0], ['Demandes et contrats de sponsoring', (D.icc.sponsors || {}).total || 0]])}` : ''}
+   <h2>${D.icc ? 4 : 3}. Communication et diffusion scientifique</h2>${T(['Support', 'Nombre'], [['Actualités publiées', D.news.length], ['Documents mis en ligne', D.docs.length], ['Publications référencées', D.pubs.length], ['Vidéos', D.videos.length], ['Albums photos', D.albums.length]])}
+   ${D.news.length ? `<p><b>Actualités :</b> ${D.news.slice(0, 15).map(n => esc(L(n.title))).join(' · ')}</p>` : ''}
+   <h2>${D.icc ? 5 : 4}. Partenaires</h2><p>${D.partners.length ? D.partners.map(x => esc(x.name)).join(' · ') : 'Aucun partenaire enregistré.'}</p>
+   ${D.facts ? `<h2>Faits marquants</h2>${p(D.facts)}` : ''}${D.persp ? `<h2>Perspectives</h2>${p(D.persp)}` : ''}
+   <h2>Bureau</h2><p>${D.board.filter(b => b.group === 'bureau').map(b => esc(b.role + ' : ' + b.name)).join(' · ') || '—'}</p>
+   <br><p style="text-align:right">Fait à Alger, le ${esc(fmtDate(TODAY()))}<br><br><b>${esc(D.sign)}</b><br><br>____________________</p>`; }
+async function bmPDF(D) { const pm = await loadPdfMake(), V = '#4B2A6F';
+  const T = (h, rows, w) => ({ table: { headerRows: 1, widths: w || h.map(() => '*'), body: [h.map(x => ({ text: x, bold: true, color: '#fff', fillColor: V })), ...(rows.length ? rows.map(r => r.map(c => typeof c === 'number' ? { text: String(c), alignment: 'right' } : String(c))) : [[{ text: 'Aucun élément sur la période.', colSpan: h.length }, ...h.slice(1).map(() => '')]])] }, layout: { hLineColor: () => '#E2DCEB', vLineColor: () => '#E2DCEB' }, fontSize: 9, margin: [0, 4, 0, 10] });
+  const H = t => ({ text: t, fontSize: 13, bold: true, color: V, margin: [0, 10, 0, 4] }), P = x => x ? x.split('\n').filter(Boolean).map(l => ({ text: l, margin: [0, 0, 0, 4] })) : [];
+  let k = 0; const nH = t => H(++k + '. ' + t);
+  const content = [{ text: 'ASCo — Algerian Society of Cosmetology', color: V, bold: true }, { text: 'BILAN MORAL — RAPPORT D’ACTIVITÉ', fontSize: 19, bold: true, margin: [0, 6, 0, 0] }, { text: 'Période ' + periodLabel(D.from, D.to), color: '#645D7C', margin: [0, 2, 0, 10] },
+    ...(D.intro ? [H('Introduction'), ...P(D.intro)] : []),
+    nH('Vie de l’association'), T(['Indicateur', 'Valeur'], [['Membres à jour de cotisation au ' + fmtDate(D.to), D.active], ['Nouvelles demandes d’adhésion', D.newReq], ['Adhésions validées', D.validated], ['Adhésions entreprises (dossiers reçus)', D.comp.length], ['Nouveaux abonnés à la newsletter', D.nl + ' (total ' + D.nlTotal + ')'], ['Messages reçus via le site', D.msgs.length]], ['*', 110]),
+    ...(Object.keys(D.byCat).length ? [{ text: 'Membres par catégorie : ' + kv(D.byCat).map(([a, b]) => a + ' ' + b).join(' · '), fontSize: 9 }] : []), ...(Object.keys(D.byWil).length ? [{ text: 'Principales wilayas : ' + kv(D.byWil).slice(0, 10).map(([a, b]) => a + ' ' + b).join(' · '), fontSize: 9, margin: [0, 2, 0, 0] }] : []),
+    nH('Activités scientifiques et de formation'), { text: `${D.evRows.length} activité(s) sur la période${Object.keys(D.byType).length ? ' : ' + kv(D.byType).map(([a, b]) => b + ' ' + a.toLowerCase()).join(', ') : ''}. ${D.certsN} certificat(s) délivré(s).` },
+    T(['Date', 'Activité', 'Type', 'Lieu', 'Inscrits', 'Présents', 'Certif.'], D.evRows.map(r => [fmtDate(r.e.date), L(r.e.title), r.type, r.e.online ? 'En ligne' : (r.e.place || ''), r.regs, r.present, r.certs]), [58, '*', 60, 70, 38, 40, 34]),
+    ...(D.icc ? [nH('Congrès ICC 2027'), T(['Indicateur', 'Valeur'], [['Inscrits', (D.icc.registrations || {}).total || 0], ['Inscriptions réglées', (D.icc.registrations || {}).paid || 0], ['Résumés reçus', (D.icc.abstracts || {}).total || 0], ['Demandes et contrats de sponsoring', (D.icc.sponsors || {}).total || 0]], ['*', 110])] : []),
+    nH('Communication et diffusion scientifique'), T(['Support', 'Nombre'], [['Actualités publiées', D.news.length], ['Documents mis en ligne', D.docs.length], ['Publications référencées', D.pubs.length], ['Vidéos', D.videos.length], ['Albums photos', D.albums.length]], ['*', 110]),
+    ...(D.news.length ? [{ text: 'Actualités : ' + D.news.slice(0, 15).map(n => L(n.title)).join(' · '), fontSize: 9 }] : []),
+    nH('Partenaires'), { text: D.partners.map(x => x.name).join(' · ') || 'Aucun partenaire enregistré.' },
+    ...(D.facts ? [H('Faits marquants'), ...P(D.facts)] : []), ...(D.persp ? [H('Perspectives'), ...P(D.persp)] : []),
+    H('Bureau'), { text: D.board.filter(b => b.group === 'bureau').map(b => b.role + ' : ' + b.name).join(' · ') || '—' },
+    { text: `Fait à Alger, le ${fmtDate(TODAY())}\n\n${D.sign}\n\n\n____________________`, alignment: 'right', margin: [0, 26, 0, 0] }];
+  pm.createPdf({ pageSize: 'A4', pageMargins: [40, 40, 40, 44], defaultStyle: { fontSize: 10 }, footer: (cp, pc) => ({ text: `ASCo — Bilan moral ${periodLabel(D.from, D.to)} — page ${cp}/${pc}`, alignment: 'center', fontSize: 8, color: '#645D7C', margin: [0, 14, 0, 0] }), content }).download(`Bilan_moral_ASCo_${D.from}_${D.to}.pdf`); }
+
+
+/* =====================================================================
+   REVUE SCIENTIFIQUE GRACE (articles reliés à ASJP)
+   ===================================================================== */
+const ART_TYPES = { original: 'Article original', revue: 'Revue de la littérature', cas: 'Cas clinique', court: 'Communication courte', editorial: 'Éditorial', lettre: 'Lettre à la rédaction' };
+const JDEF = { name: 'GRACE — Global Research in Applied Cosmetology and Esthetics', short: 'GRACE', issn: '', eissn: '', asjp: 'https://www.asjp.cerist.dz/', submit: '', instructions: '', editor: 'Pr Younes Zebbiche', periodicity: 'Semestrielle', description: 'Revue scientifique de l’ASCo : articles originaux, revues de la littérature et cas cliniques en cosmétologie appliquée et en esthétique.', cover: '' };
+const jcfg = () => ({ ...JDEF, ...((DB.data.pages || {}).journal || {}) });
+const kwList = s => String(s || '').split(/[;,]/).map(x => x.trim()).filter(Boolean);
+const artIssue = a => [a.volume && 'Vol. ' + a.volume, a.issue && 'N° ' + a.issue, a.year].filter(Boolean).join(' · ');
+const artsPub = () => Q.col('articles').filter(a => a.published !== false).sort((a, b) => (+b.year || 0) - (+a.year || 0) || (+b.volume || 0) - (+a.volume || 0) || (+b.issue || 0) - (+a.issue || 0) || (+(String(a.pages || '').split('-')[0]) || 0) - (+(String(b.pages || '').split('-')[0]) || 0));
+const artCite = a => { const j = jcfg(); return `${a.authors || ''}${a.authors ? '. ' : ''}${a.title}. ${j.short}${a.year ? '. ' + a.year : ''}${a.volume ? ';' + a.volume : ''}${a.issue ? '(' + a.issue + ')' : ''}${a.pages ? ':' + a.pages : ''}.${a.doi ? ' https://doi.org/' + String(a.doi).replace(/^https?:\/\/doi\.org\//, '') : ''}`; };
+let REV = { q: '', iss: '', kw: '', type: '' };
+V.revue = (p, q) => {
+  const j = jcfg(), all = artsPub(), qq = (REV.q || '').toLowerCase();
+  const issues = [...new Set(all.map(artIssue).filter(Boolean))], kws = {}; all.forEach(a => kwList(a.keywords).forEach(k => { kws[k] = (kws[k] || 0) + 1; }));
+  const list = all.filter(a => (!REV.iss || artIssue(a) === REV.iss) && (!REV.type || a.type === REV.type) && (!REV.kw || kwList(a.keywords).concat(kwList(a.keywordsEn)).includes(REV.kw)) && (!qq || [a.title, a.titleEn, a.authors, a.affiliations, a.abstract, a.abstractEn, a.keywords, a.keywordsEn, a.doi].join(' ').toLowerCase().includes(qq)));
+  const groups = []; list.forEach(a => { const k = artIssue(a) || 'Articles'; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [] }); g.items.push(a); });
+  return { title: j.short + ' | Revue scientifique de l’ASCo', desc: j.description,
+    html: `<section class="rev-hero"><div class="container rev-grid"><div><span class="adh-tag">📚 Revue scientifique de l’ASCo</span><h1>${esc(j.short)}</h1><p class="lead" style="margin-top:4px">${esc(j.name.replace(/^.*?—\s*/, ''))}</p><p>${esc(j.description)}</p>
+      <div class="rev-meta">${[j.issn && 'ISSN ' + j.issn, j.eissn && 'e-ISSN ' + j.eissn, j.periodicity, j.editor && 'Rédacteur en chef : ' + j.editor].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>
+      <div class="hero-actions">${j.asjp ? `<a class="btn btn-primary" href="${esc(j.asjp)}" target="_blank" rel="noopener">La revue sur ASJP ↗</a>` : ''}${j.submit ? `<a class="btn btn-outline" href="${esc(j.submit)}" target="_blank" rel="noopener">Soumettre un article ↗</a>` : ''}${j.instructions ? `<a class="btn btn-ghost" href="${esc(j.instructions)}" target="_blank" rel="noopener">Instructions aux auteurs</a>` : ''}</div></div>
+      ${j.cover ? `<img class="rev-cover" src="${esc(j.cover)}" alt="Couverture ${esc(j.short)}">` : `<div class="rev-cover rev-cover-def"><b>${esc(j.short)}</b><span>Global Research in Applied Cosmetology and Esthetics</span></div>`}</div></section>
+    <section class="section"><div class="container"><div class="filters">
+      <input type="search" data-act-change="rev-f" data-k="q" value="${esc(REV.q)}" placeholder="Titre, auteur, mot-clé, résumé…" style="max-width:320px">
+      <select data-act-change="rev-f" data-k="iss" aria-label="Numéro"><option value="">Tous les numéros</option>${issues.map(x => `<option ${REV.iss === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <select data-act-change="rev-f" data-k="type" aria-label="Type"><option value="">Tous les types</option>${Object.entries(ART_TYPES).map(([k, l]) => `<option value="${k}" ${REV.type === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      ${REV.kw ? `<span class="chip sky">Mot-clé : ${esc(REV.kw)}</span> <a href="#" data-act="rev-kw" data-v="" class="small">Effacer</a>` : ''}<span class="small muted">${list.length} article(s)</span></div>
+      ${Object.keys(kws).length ? `<div class="rev-kws">${Object.entries(kws).sort((a, b) => b[1] - a[1]).slice(0, 24).map(([k, c]) => `<a href="#" data-act="rev-kw" data-v="${esc(k)}" class="${REV.kw === k ? 'on' : ''}">${esc(k)} <span>${c}</span></a>`).join('')}</div>` : ''}
+      ${groups.map(g => `<h2 class="rev-issue">${esc(g.k)}</h2>${g.items.map(a => `<article class="rev-art"><div class="rev-type">${esc(ART_TYPES[a.type] || 'Article')}${a.pages ? ' · p. ' + esc(a.pages) : ''}</div>
+        <h3><a href="#/revue/${encodeURIComponent(a.id)}">${esc(a.title)}</a></h3>${a.titleEn ? `<p class="small muted" style="margin:-4px 0 6px;font-style:italic">${esc(a.titleEn)}</p>` : ''}<p class="small"><b>${esc(a.authors || '')}</b>${a.affiliations ? `<br><span class="muted">${esc(a.affiliations)}</span>` : ''}</p>
+        ${kwList(a.keywords).length ? `<p class="rev-kw-line">${kwList(a.keywords).map(k => `<a href="#" data-act="rev-kw" data-v="${esc(k)}">${esc(k)}</a>`).join('')}</p>` : ''}
+        ${a.abstract ? `<details><summary class="small">Résumé</summary><p class="small">${esc(a.abstract)}</p>${a.abstractEn ? `<p class="small muted"><b>Abstract.</b> ${esc(a.abstractEn)}</p>` : ''}</details>` : ''}
+        <div class="flex" style="gap:8px;flex-wrap:wrap;margin-top:8px">${a.asjpUrl ? `<a class="btn btn-sm btn-primary" href="${esc(a.asjpUrl)}" target="_blank" rel="noopener">Lire sur ASJP ↗</a>` : ''}${a.pdf && a.pdf.data ? `<a class="btn btn-sm btn-outline" href="${esc(a.pdf.data)}" target="_blank" rel="noopener" download="${esc(a.pdf.name || 'article.pdf')}">PDF</a>` : ''}${a.doi ? `<a class="btn btn-sm btn-ghost" href="https://doi.org/${esc(String(a.doi).replace(/^https?:\/\/doi\.org\//, ''))}" target="_blank" rel="noopener">DOI</a>` : ''}<a class="btn btn-sm btn-ghost" href="#/revue/${encodeURIComponent(a.id)}">Fiche de l’article</a></div></article>`).join('')}`).join('') || `<div class="empty">${all.length ? 'Aucun article ne correspond à la recherche.' : 'Les articles de la revue seront publiés ici prochainement.'}</div>`}
+    </div></section>` };
+};
+V.revueArt = p => { const a = Q.get('articles', decodeURIComponent(p.id || '')), j = jcfg(); if (!a || a.published === false) return V.notFound();
+  return { title: a.title + ' | ' + j.short, desc: (a.abstract || '').slice(0, 160),
+    after: () => { $$('meta[name^="citation_"]').forEach(m => m.remove()); const m = (k, v) => v && document.head.insertAdjacentHTML('beforeend', `<meta name="citation_${k}" content="${esc(v)}">`);
+      m('title', a.title); String(a.authors || '').split(/[,;]/).map(x => x.trim()).filter(Boolean).forEach(x => m('author', x)); m('journal_title', j.name); m('issn', j.issn || j.eissn); m('publication_date', a.year); m('volume', a.volume); m('issue', a.issue); m('doi', a.doi); m('keywords', a.keywords); if (a.pdf && a.pdf.data && !/^data:/.test(a.pdf.data)) m('pdf_url', location.origin + a.pdf.data); },
+    html: pageHead(a.title, a.titleEn || '', [[j.short, '#/revue'], [artIssue(a) || 'Article']]) + `<section class="section"><div class="container narrow prose">
+      <p><span class="chip">${esc(ART_TYPES[a.type] || 'Article')}</span> ${artIssue(a) ? `<span class="chip sky">${esc(artIssue(a))}</span>` : ''}${a.pages ? ` <span class="chip">p. ${esc(a.pages)}</span>` : ''}</p>
+      <p><b>${esc(a.authors || '')}</b>${a.affiliations ? `<br><span class="muted small">${esc(a.affiliations)}</span>` : ''}</p>
+      ${a.abstract ? `<h2>Résumé</h2><p>${esc(a.abstract)}</p>` : ''}${kwList(a.keywords).length ? `<p><b>Mots-clés :</b> ${kwList(a.keywords).map(esc).join(' · ')}</p>` : ''}
+      ${a.abstractEn ? `<h2>Abstract</h2><p>${esc(a.abstractEn)}</p>` : ''}${kwList(a.keywordsEn).length ? `<p><b>Keywords:</b> ${kwList(a.keywordsEn).map(esc).join(' · ')}</p>` : ''}
+      <div class="flex mt" style="gap:8px;flex-wrap:wrap">${a.asjpUrl ? `<a class="btn btn-primary" href="${esc(a.asjpUrl)}" target="_blank" rel="noopener">Lire l’article complet sur ASJP ↗</a>` : ''}${a.pdf && a.pdf.data ? `<a class="btn btn-outline" href="${esc(a.pdf.data)}" target="_blank" rel="noopener" download="${esc(a.pdf.name || 'article.pdf')}">Télécharger le PDF</a>` : ''}${a.doi ? `<a class="btn btn-ghost" href="https://doi.org/${esc(String(a.doi).replace(/^https?:\/\/doi\.org\//, ''))}" target="_blank" rel="noopener">DOI : ${esc(String(a.doi).replace(/^https?:\/\/doi\.org\//, ''))}</a>` : ''}</div>
+      <h2>Citer cet article</h2><p class="small" style="background:var(--bg);padding:12px;border-radius:8px">${esc(artCite(a))}</p><button class="btn btn-sm btn-ghost" data-act="rev-copy" data-id="${esc(a.id)}">Copier la référence</button>
+      <p class="mt"><a href="#/revue">← Tous les articles de ${esc(j.short)}</a></p></div></section>` }; };
+
+SCHEMAS.articles = {
+  col: 'articles', label: 'Articles de la revue', item: 'un article', search: a => [a.title, a.authors, a.keywords, a.doi].join(' '),
+  sort: (a, b) => (+b.year || 0) - (+a.year || 0) || (+b.volume || 0) - (+a.volume || 0) || (+b.issue || 0) - (+a.issue || 0),
+  filters: [['type', 'Type', () => optsFrom(ART_TYPES)]],
+  cols: [['Titre', a => `<b>${esc(a.title)}</b><div class="xs muted">${esc(a.authors || '')}</div>`], ['Numéro', a => esc(artIssue(a))], ['Mots-clés', a => esc(kwList(a.keywords).slice(0, 4).join(', '))], ['ASJP', a => a.asjpUrl ? `<a href="${esc(a.asjpUrl)}" target="_blank" rel="noopener">Lien ↗</a>` : '<span class="chip warn">à compléter</span>'], ['Publié', a => a.published === false ? 'Non' : 'Oui']],
+  exportCols: [['Titre', a => a.title], ['Titre (anglais)', a => a.titleEn], ['Auteurs', a => a.authors], ['Affiliations', a => a.affiliations], ['Type', a => ART_TYPES[a.type] || a.type], ['Volume', a => a.volume], ['Numéro', a => a.issue], ['Année', a => a.year], ['Pages', a => a.pages], ['DOI', a => a.doi], ['Lien ASJP', a => a.asjpUrl], ['Mots-clés', a => a.keywords], ['Keywords', a => a.keywordsEn], ['Résumé', a => a.abstract], ['Abstract', a => a.abstractEn]],
+  defaults: () => ({ year: new Date().getFullYear(), type: 'original', published: true, volume: 1, issue: 1 }),
+  fields: [F('title', 'Titre de l’article', 'text', { req: 1 }), F('titleEn', 'Titre en anglais', 'text'), F('authors', 'Auteurs (séparés par des virgules)', 'text', { req: 1 }), F('affiliations', 'Affiliations', 'text'),
+    F('type', 'Type d’article', 'select', { options: () => optsFrom(ART_TYPES), half: 1 }), F('year', 'Année', 'number', { half: 1 }), F('volume', 'Volume', 'number', { half: 1 }), F('issue', 'Numéro', 'number', { half: 1 }), F('pages', 'Pages (ex. 12-24)', 'text', { half: 1 }), F('doi', 'DOI', 'text', { half: 1 }),
+    F('asjpUrl', 'Lien de l’article sur ASJP', 'url'), F('abstract', 'Résumé (français)', 'textarea', { req: 1 }), F('keywords', 'Mots-clés (séparés par des virgules)', 'text'), F('abstractEn', 'Abstract (anglais)', 'textarea'), F('keywordsEn', 'Keywords (séparés par des virgules)', 'text'),
+    F('pdf', 'PDF de l’article (facultatif)', 'file'), F('published', 'Visible sur le site', 'bool')]
+};
+A.journal = q => { const j = jcfg(), I = (k, l, ph = '') => `<div class="field"><label>${l}</label><input name="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"></div>`;
+  return `<details class="panel" ${Q.col('articles').length ? '' : 'open'}><summary style="cursor:pointer;font-weight:600">Configuration de la revue (nom, ISSN, lien ASJP, soumission)</summary><form class="mt" data-form="journal-cfg" novalidate>
+    <div class="row2">${I('name', 'Nom complet de la revue')}${I('short', 'Sigle')}</div><div class="row3">${I('issn', 'ISSN', '0000-0000')}${I('eissn', 'e-ISSN', '0000-0000')}${I('periodicity', 'Périodicité')}</div>
+    <div class="row2">${I('asjp', 'Page de la revue sur ASJP', 'https://www.asjp.cerist.dz/en/PresentationRevue/…')}${I('submit', 'Lien de soumission (ASJP)', 'https://www.asjp.cerist.dz/…')}</div><div class="row2">${I('instructions', 'Instructions aux auteurs (lien)')}${I('editor', 'Rédacteur en chef')}</div>
+    <div class="field"><label>Présentation</label><textarea name="description" rows="3">${esc(j.description || '')}</textarea></div>
+    <div class="field"><label>Couverture (image)</label><input type="hidden" name="cover" value="${esc(j.cover || '')}"><input type="file" accept="image/*" data-img="cover"><div data-prev="cover">${j.cover ? `<img src="${esc(j.cover)}" alt="" style="max-height:120px;margin-top:6px">` : ''}</div></div>
+    <div class="flex"><button class="btn btn-primary btn-sm">Enregistrer la configuration</button><a class="btn btn-ghost btn-sm" href="#/revue" target="_blank">Voir la page publique ↗</a></div></form></details>
+    <div class="flex" style="gap:8px;margin:10px 0"><label class="btn btn-sm btn-outline" style="cursor:pointer">Importer des articles (Excel / CSV)<input type="file" accept=".csv,.txt,.xlsx,.xls" data-act-change="art-import" hidden></label><button class="btn btn-sm btn-ghost" data-act="export" data-k="artTemplate" data-fmt="xls">Modèle d’import</button></div>` + crudView('articles', q); };
+EXPORTS.artTemplate = { rows: [], name: 'Modele import articles GRACE', cols: SCHEMAS.articles.exportCols };
+async function artImport(file) { const rows = await readMemberFile(file); if (rows.length < 2) throw new Error('Aucune ligne d’article dans le fichier.');
+  const H = rows[0].map(nrm), col = (...al) => H.findIndex(h => al.some(a => h === a)), ix = { title: col('titre', 'title', 'titre de l article'), titleEn: col('titre anglais', 'titre en anglais', 'english title'), authors: col('auteurs', 'authors', 'auteur'), affiliations: col('affiliations', 'affiliation'), type: col('type'), volume: col('volume', 'vol'), issue: col('numero', 'issue', 'n'), year: col('annee', 'year'), pages: col('pages'), doi: col('doi'), asjpUrl: col('lien asjp', 'asjp', 'lien', 'url'), keywords: col('mots cles', 'mots clefs', 'mot cle'), keywordsEn: col('keywords'), abstract: col('resume', 'resume francais'), abstractEn: col('abstract', 'abstract anglais') };
+  if (ix.title < 0) throw new Error('Colonne « Titre » introuvable dans la première ligne.');
+  const have = new Set(Q.col('articles').map(a => nrm(a.title))); let c = 0, skip = 0;
+  rows.slice(1).forEach(r => { const g = k => ix[k] >= 0 ? String(r[ix[k]] == null ? '' : r[ix[k]]).trim() : ''; const t = g('title'); if (!t || have.has(nrm(t))) { skip++; return; } have.add(nrm(t));
+    const ty = Object.keys(ART_TYPES).find(k => nrm(ART_TYPES[k]) === nrm(g('type')) || k === nrm(g('type'))) || 'original';
+    DB.col('articles').push({ id: uid('art'), title: t, titleEn: g('titleEn'), authors: g('authors'), affiliations: g('affiliations'), type: ty, volume: +g('volume') || '', issue: +g('issue') || '', year: +g('year') || new Date().getFullYear(), pages: g('pages'), doi: g('doi'), asjpUrl: g('asjpUrl'), keywords: g('keywords'), keywordsEn: g('keywordsEn'), abstract: g('abstract'), abstractEn: g('abstractEn'), published: true, createdAt: new Date().toISOString() }); c++; });
+  audit('import', 'articles', '-', file.name + ' : ' + c + ' article(s)'); DB.save(); return { c, skip }; }
+
+/* =====================================================================
    16. ROUTEUR
    ===================================================================== */
 const ROUTES = [];
@@ -3394,7 +3737,7 @@ route('/congres', V.congresses); route('/congres/:id', V.congress);
 route('/formations', V.trainings); route('/webinaires', V.webinars);
 route('/adhesion', V.membership); route('/adhesion/entreprise', V.companyForm); route('/adhesion/formulaire', V.memberForm, { auth: 1 });
 route('/connexion', V.login); route('/inscription', V.signup);
-route('/actualites', V.news); route('/actualite/:id', V.article);
+route('/revue', V.revue); route('/revue/:id', V.revueArt); route('/actualites', V.news); route('/actualite/:id', V.article);
 route('/mediatheque', V.media); route('/album/:id', V.album);
 route('/documentation', V.docs); route('/publications', V.publications);
 route('/annuaire', V.directory); route('/annuaire/:id', V.profile);
