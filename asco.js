@@ -151,7 +151,13 @@ async function applyOps(s, ops, ctx) {
       }
       else if (c === 'registrations') {
         if (isStaff(s)) ok = staffCan(role, c);
-        else if (s && !del && v && v.userId === uid && (!ex || ex.userId === uid) && ['confirmee', 'attente', 'annulee'].includes(v.status)) { ok = true; v.present = ex ? !!ex.present : false; const ev = get('events', v.eventId); if (!ev || ev.regOpen === false && !ex) ok = false; }
+        else if (s && !del && v && v.userId === uid && (!ex || ex.userId === uid) && ['confirmee', 'attente', 'annulee'].includes(v.status)) { ok = true; v.present = ex ? !!ex.present : false; const ev = get('events', v.eventId); if (!ev || ev.regOpen === false && !ex) ok = false;
+          /* paiement : le membre ne peut que déclarer (en cours) ; seul le secrétariat valide */
+          if (ok) { const LOCK = ['paye', 'exonere', 'rembourse'], PF = ['payStatus', 'paidAt', 'amount', 'payMethod', 'payRef', 'payProof', 'payDate', 'payDeclaredAt', 'payNote'];
+            if (ex && LOCK.includes(ex.payStatus)) PF.forEach(k => { if (k in ex) v[k] = ex[k]; else delete v[k]; });
+            else { const full = +ev.price || 0, min = ev.priceMember != null && ev.priceMember !== '' ? +ev.priceMember : full;
+              v.amount = ex ? (+ex.amount || 0) : Math.max(min, Math.min(+v.amount || 0, full || min));
+              const OPEN = ['non_paye', 'en_cours']; v.payStatus = v.amount > 0 ? (OPEN.includes(v.payStatus) ? v.payStatus : ex && OPEN.includes(ex.payStatus) ? ex.payStatus : 'non_paye') : 'gratuit'; delete v.paidAt; delete v.payNote; } } }
       }
       else if (c === 'notifications') {
         if (isStaff(s)) ok = staffCan(role, c) || !ex; // l'équipe crée des notifications système

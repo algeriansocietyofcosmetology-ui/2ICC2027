@@ -496,7 +496,7 @@ table.t{width:100%;border-collapse:collapse;font-size:.875rem}
 .cert .name{font-size:4cqw;color:var(--violet);margin:.5cqw 0 1.5cqw}
 .cert .txt{font-size:1.7cqw;max-width:70cqw;line-height:1.6}
 .cert .bottom{margin-top:auto;width:100%;display:flex;justify-content:space-between;align-items:flex-end;font-family:var(--sans);font-size:1.3cqw;color:var(--muted)}
-.cert .sig{text-align:center;border-top:1px solid var(--line);padding-top:.8cqw;min-width:20cqw}
+.cert .sigs{display:flex;gap:3cqw;align-items:flex-end}.cert .sig{text-align:center;min-width:19cqw;max-width:26cqw;display:flex;flex-direction:column;align-items:center}.cert .sig img{max-height:5.5cqw;max-width:18cqw;object-fit:contain;margin-bottom:.3cqw}.cert .sig i{display:block;height:4cqw}.cert .sig .r{font-size:1.05cqw;border-top:1px solid var(--line);padding-top:.5cqw;width:100%}.cert .sig b{font-size:1.4cqw;color:var(--violet);font-weight:600}.cert .sig small{font-size:.95cqw;line-height:1.3}
 .cert .qrw{width:11cqw;text-align:center}
 .cert .qrw canvas,.cert .qrw img{width:100%!important;height:auto!important}
 .receipt{max-width:640px;background:#fff;border:1px solid var(--line);padding:32px;margin-inline:auto;font-size:.95rem}
@@ -886,8 +886,8 @@ function audit(action, entity, id, label) {
   if (DB.data.auditLogs.length > 1500) DB.data.auditLogs.length = 1500;
 }
 const API = {
-  async create(c, o, log = true) { const x = { id: o.id || uid(c.slice(0, 3)), createdAt: new Date().toISOString(), ...o }; DB.col(c).push(x); if (log) audit('création', c, x.id, titleOf(x)); DB.save(); return x; },
-  async update(c, id, p, log = true) { const x = Q.get(c, id); if (!x) throw new Error('Élément introuvable'); Object.assign(x, p, { updatedAt: new Date().toISOString() }); if (log) audit('modification', c, id, titleOf(x)); DB.save(); return x; },
+  async create(c, o, log = true) { fixNames(c, o); const x = { id: o.id || uid(c.slice(0, 3)), createdAt: new Date().toISOString(), ...o }; DB.col(c).push(x); if (log) audit('création', c, x.id, titleOf(x)); DB.save(); return x; },
+  async update(c, id, p, log = true) { fixNames(c, p); const x = Q.get(c, id); if (!x) throw new Error('Élément introuvable'); Object.assign(x, p, { updatedAt: new Date().toISOString() }); if (log) audit('modification', c, id, titleOf(x)); DB.save(); return x; },
   async remove(c, id, log = true) { const a = DB.col(c); const i = a.findIndex(x => x.id === id); if (i > -1) { const [x] = a.splice(i, 1); if (log) audit('suppression', c, id, titleOf(x)); DB.save(); } },
   async saveSettings(p, label = 'Paramètres') { Object.assign(DB.data.settings, p); audit('modification', 'settings', '-', label); DB.save(); },
   async notify(userId, text, link = '', kind = 'info') {
@@ -1168,7 +1168,9 @@ function currentMembership(userId) {
 }
 function isActiveMember(userId) { const m = currentMembership(userId); return !!m && m.status === 'validee' && m.end >= TODAY(); }
 function cardAvailable(m) { return m && m.status === 'validee' && m.end >= TODAY() && (m.paid || !Q.settings().payment.required); }
-function memberName(mb) { return mb ? `${mb.title ? mb.title + ' ' : ''}${mb.firstName || ''} ${mb.lastName || ''}`.trim() : ''; }
+const nameCase = v => String(v || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr').replace(/(^|[\s\-'’])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('fr'));
+function memberName(mb) { return mb ? `${mb.title ? mb.title + ' ' : ''}${nameCase(mb.firstName)} ${nameCase(mb.lastName)}`.trim() : ''; }
+const fixNames = (c, o) => { if (o && (c === 'members' || c === 'speakers')) ['firstName', 'lastName'].forEach(k => { if (typeof o[k] === 'string') o[k] = nameCase(o[k]); }); return o; };
 const catName = id => L((Q.get('categories', id) || {}).name) || '—';
 /* =====================================================================
    5. GRAPHISME (logo par défaut, planche héro, visuels de démonstration)
@@ -2163,8 +2165,14 @@ V.signup = (p, q) => ({
   html: `<section class="section"><div class="container" style="max-width:520px"><div class="formbox">
    <h1 style="font-size:1.8rem">${t('c.register_account')}</h1><p class="small muted">Première étape de l’adhésion. Votre compte vous donne aussi accès aux inscriptions aux événements.</p>
    <form data-form="signup" novalidate><input type="hidden" name="next" value="${esc(q.next || '')}">
-    <div class="row2"><div class="field"><label class="req" for="s-fn">Prénom</label><input id="s-fn" name="firstName" required autocomplete="given-name"></div><div class="field"><label class="req" for="s-ln">Nom</label><input id="s-ln" name="lastName" required autocomplete="family-name"></div></div>
+    <p class="xs muted">Tous les champs sont obligatoires.</p>
+    <div class="row3"><div class="field"><label class="req" for="s-ti">Titre</label><select id="s-ti" name="title" required><option value="">Choisir…</option>${['Pr', 'Dr', 'M.', 'Mme', 'Mlle'].map(x => `<option>${x}</option>`).join('')}</select></div><div class="field"><label class="req" for="s-fn">Prénom</label><input id="s-fn" name="firstName" required autocomplete="given-name" data-act-change="namecase"></div><div class="field"><label class="req" for="s-ln">Nom</label><input id="s-ln" name="lastName" required autocomplete="family-name" data-act-change="namecase"></div></div>
     <div class="field"><label class="req" for="s-e">${t('a.email')}</label><input id="s-e" type="email" name="email" required autocomplete="email"></div>
+    <div class="row2"><div class="field"><label class="req" for="s-ph">Téléphone</label><input id="s-ph" type="tel" name="phone" required autocomplete="tel" placeholder="+213 5xx xx xx xx"></div>
+     <div class="field"><label class="req">Ce numéro est-il sur WhatsApp ?</label><div class="flex" style="gap:18px;min-height:42px"><label class="check mb0"><input type="radio" name="wa" value="oui" data-act-change="wa-toggle"> Oui</label><label class="check mb0"><input type="radio" name="wa" value="non" data-act-change="wa-toggle"> Non</label></div></div></div>
+    <div class="field hidden" id="s-wa2"><label for="s-wap">Numéro WhatsApp (si vous en avez un autre)</label><input id="s-wap" type="tel" name="waPhone" placeholder="+213 …"></div>
+    <div class="row2"><div class="field"><label class="req" for="s-wi">Wilaya</label><select id="s-wi" name="wilaya" required><option value="">Choisir…</option>${ADH.wilayas.map(w => `<option>${esc(w)}</option>`).join('')}</select></div><div class="field"><label class="req" for="s-pr">Profession</label><select id="s-pr" name="profession" required><option value="">Choisir…</option>${ADH.professions.map(x => `<option>${esc(x)}</option>`).join('')}</select></div></div>
+    <div class="field"><label class="req" for="s-in">Établissement / organisme</label><input id="s-in" name="institution" required placeholder="Université, laboratoire, officine, entreprise…"></div>
     <div class="field"><label class="req" for="s-p">${t('a.password')}</label><input id="s-p" type="password" name="password" required autocomplete="new-password"><span class="hint">8 caractères minimum, avec au moins une lettre et un chiffre.</span></div>
     <div class="field"><label class="req" for="s-p2">Confirmer le mot de passe</label><input id="s-p2" type="password" name="password2" required autocomplete="new-password"></div>
     <input class="hp" name="website" tabindex="-1" autocomplete="off">
@@ -2360,6 +2368,12 @@ function cardHTML(ms, mb) {
    <div class="qr" data-qr="${esc(verifyURL(ms.number))}" data-size="160"></div>
    <div class="foot"><span>${esc(L(Q.settings().motto))}</span><span>Vérifiable par QR code</span></div></div></div>`;
 }
+const CERT_SIGN_DEF = { name: 'Pr Younes Zebbiche', role: 'Président de la Société Algérienne de Cosmétologie' };
+const certSign = () => ({ ...CERT_SIGN_DEF, ...(Q.settings().certSign || {}) });
+function certSigs(ev) { const P = certSign(), out = [];
+  if (ev.trainer) out.push(`<div class="sig">${ev.trainerSign ? `<img src="${esc(ev.trainerSign)}" alt="">` : '<i></i>'}<span class="r">${ev.type === 'webinar' ? 'L’intervenant' : 'Le formateur'}</span><b>${esc(ev.trainer)}</b>${ev.trainerRole ? `<small>${esc(ev.trainerRole)}</small>` : ''}</div>`);
+  out.push(`<div class="sig">${P.image ? `<img src="${esc(P.image)}" alt="">` : '<i></i>'}<span class="r">Le Président de l’ASCo — signé électroniquement</span><b>${esc(P.name)}</b><small>${esc(P.role)}</small></div>`);
+  return `<div class="sigs">${out.join('')}</div>`; }
 function certHTML(ce) {
   const mb = Q.col('members').find(m => m.userId === ce.userId) || {}, ev = Q.get('events', ce.eventId) || { title: '' };
   const kind = ce.kind === 'formation' ? 'Certificat de formation' : 'Certificat de participation';
@@ -2369,8 +2383,8 @@ function certHTML(ce) {
    <p class="name">${esc(memberName(mb))}</p>
    <p class="txt">a ${ce.kind === 'formation' ? 'suivi la formation' : 'participé à'} « ${esc(L(ev.title))} », ${ev.date ? 'organisé' + (ce.kind === 'formation' ? 'e' : '') + ' le ' + fmtRange(ev.date, ev.endDate) : ''}${ev.place ? ', ' + esc(ev.place) : ''}${ev.duration ? ', d’une durée de ' + esc(ev.duration) : ''}.</p>
    <div class="bottom"><div class="qrw"><div data-qr="${esc(verifyURL(ce.code))}" data-size="140"></div><div style="margin-top:4px">${esc(ce.code)}</div></div>
-     <div>Délivré le ${fmtDate(ce.issuedAt)}</div>
-     <div class="sig">Le Président de l’ASCo</div></div></div></div>`;
+     <div>Délivré à Alger, le ${fmtDate(ce.issuedAt)}</div>
+     ${certSigs(ev)}</div></div></div>`;
 }
 function receiptHTML(pay) {
   const mb = Q.col('members').find(m => m.userId === pay.userId) || {}, ms = Q.get('memberships', pay.membershipId);
@@ -2401,7 +2415,7 @@ V.space = (p) => {
   const active = isActiveMember(u.id);
   const myDocs = Q.where('documents', d => d.visibility === 'members' || (d.eventId && regs.some(x => x.e.id === d.eventId))).filter(canSeeDoc);
   let c = '';
-  const regTable = (list, withBadge) => list.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Événement</th><th>Type</th><th>${t('c.date')}</th><th>${t('c.status')}</th><th></th></tr></thead><tbody>${list.map(({ r, e }) => `<tr><td><a href="${evHref(e)}">${esc(L(e.title))}</a></td><td>${typeChip(e)}</td><td class="small">${fmtRange(e.date, e.endDate)}</td><td>${evStatus(e) === 'past' ? (r.present ? '<span class="chip ok">Présent·e</span>' : '<span class="chip grey">Terminé</span>') : r.status === 'attente' ? `<span class="chip warn">${t('c.waitlist')}</span>` : `<span class="chip sky">Confirmée</span>`}</td><td class="actions">${withBadge && r.badge ? `<button class="btn btn-sm btn-outline" data-act="print-badge" data-id="${r.id}">Badge</button>` : ''}${evStatus(e) !== 'past' ? `<button class="btn btn-sm btn-ghost" data-act="ics" data-id="${e.id}">Agenda</button><button class="btn btn-sm btn-ghost" data-act="unregister" data-id="${r.id}">${t('c.cancel')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Aucune inscription pour le moment. <a href="#/evenements">${t('c.see_events')}</a></div>`;
+  const regTable = (list, withBadge) => list.length ? `<div class="table-wrap"><table class="t"><thead><tr><th>Événement</th><th>Type</th><th>${t('c.date')}</th><th>${t('c.status')}</th><th>Paiement</th><th></th></tr></thead><tbody>${list.map(({ r, e }) => `<tr><td><a href="${evHref(e)}">${esc(L(e.title))}</a></td><td>${typeChip(e)}</td><td class="small">${fmtRange(e.date, e.endDate)}</td><td>${evStatus(e) === 'past' ? (r.present ? '<span class="chip ok">Présent·e</span>' : '<span class="chip grey">Terminé</span>') : r.status === 'attente' ? `<span class="chip warn">${t('c.waitlist')}</span>` : `<span class="chip sky">Confirmée</span>`}</td><td>${payChip(r)}${+r.amount ? `<div class="xs muted">${money(r.amount)}</div>` : ''}</td><td class="actions">${['non_paye', 'en_cours'].includes(regPay(r)) && r.status !== 'annulee' ? `<button class="btn btn-sm btn-primary" data-act="reg-pay-open" data-id="${r.id}">${regPay(r) === 'en_cours' ? 'Mon paiement' : 'Payer'}</button>` : ''}${withBadge && r.badge ? `<button class="btn btn-sm btn-outline" data-act="print-badge" data-id="${r.id}">Badge</button>` : ''}${evStatus(e) !== 'past' ? `<button class="btn btn-sm btn-ghost" data-act="ics" data-id="${e.id}">Agenda</button><button class="btn btn-sm btn-ghost" data-act="unregister" data-id="${r.id}">${t('c.cancel')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Aucune inscription pour le moment. <a href="#/evenements">${t('c.see_events')}</a></div>`;
   switch (tab) {
     case 'profil': {
       const pv = mb.privacy || { listed: false, fields: [] };
@@ -2410,7 +2424,7 @@ V.space = (p) => {
        <div class="row3"><div class="field"><label for="p1">Titre</label><select id="p1" name="title">${['', 'Pr', 'Dr', 'M.', 'Mme', 'Mlle'].map(x => `<option ${mb.title === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div><div class="field"><label class="req" for="p2">Prénom</label><input id="p2" name="firstName" required value="${esc(mb.firstName || '')}"></div><div class="field"><label class="req" for="p3">Nom</label><input id="p3" name="lastName" required value="${esc(mb.lastName || '')}"></div></div>
        <div class="row2"><div class="field"><label for="p4">Profession</label><input id="p4" name="profession" value="${esc(mb.profession || '')}"></div><div class="field"><label for="p5">Spécialité</label><input id="p5" name="specialty" value="${esc(mb.specialty || '')}"></div></div>
        <div class="row2"><div class="field"><label for="p6">Institution</label><input id="p6" name="institution" value="${esc(mb.institution || '')}"></div><div class="field"><label for="p7">Ville</label><input id="p7" name="city" value="${esc(mb.city || '')}"></div></div>
-       <div class="row2"><div class="field"><label for="p8">Téléphone</label><input id="p8" type="tel" name="phone" value="${esc(mb.phone || '')}"></div><div class="field"><label for="p9">Domaines d’expertise</label><input id="p9" name="expertise" value="${esc(mb.expertise || '')}"></div></div>
+       <div class="row2"><div class="field"><label for="p8">Téléphone</label><input id="p8" type="tel" name="phone" value="${esc(mb.phone || '')}"></div><div class="field"><label for="p8w">WhatsApp</label><select id="p8w" name="whatsapp"><option value="">Non précisé</option><option value="oui" ${mb.whatsapp === true ? 'selected' : ''}>Oui, ce numéro est sur WhatsApp</option><option value="non" ${mb.whatsapp === false ? 'selected' : ''}>Non</option></select></div></div><div class="row2"><div class="field"><label for="p8x">Autre numéro WhatsApp</label><input id="p8x" type="tel" name="whatsappPhone" value="${esc(mb.whatsapp === false ? mb.whatsappPhone || '' : '')}"></div><div class="field"><label for="p9">Domaines d’expertise</label><input id="p9" name="expertise" value="${esc(mb.expertise || '')}"></div></div>
        <div class="field"><label for="p10">Présentation</label><textarea id="p10" name="bio" rows="3">${esc(mb.bio || '')}</textarea></div>
        <div class="field"><span class="lbl">Profil dans l’annuaire</span><div class="checks">${Object.entries(DIR_TAGS).map(([k, l]) => `<label class="check"><input type="checkbox" name="tags" value="${k}" ${(mb.tags || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></div>
        <h3 class="mt">Confidentialité</h3>
@@ -2503,7 +2517,7 @@ const SCHEMAS = {
       F('place', 'Lieu', 'text'), F('online', 'Visioconférence', 'bool'),
       F('link', 'Lien de connexion (visible des seuls inscrits)', 'url', { show: isT('webinar', 'formation', 'conference') }),
       F('replay', 'Lien du replay (YouTube ou Vimeo)', 'url', { show: isT('webinar', 'conference') }),
-      F('duration', 'Durée', 'text', { show: isT('formation', 'workshop'), half: 1 }), F('trainer', 'Formateur', 'text', { show: isT('formation', 'workshop'), half: 1 }),
+      F('duration', 'Durée', 'text', { show: isT('formation', 'workshop'), half: 1 }), F('trainer', 'Formateur / intervenant (signe le certificat)', 'text', { show: isT('formation', 'workshop', 'webinar'), half: 1 }), F('trainerRole', 'Qualité du formateur', 'text', { show: isT('formation', 'workshop', 'webinar'), half: 1, ph: 'Maître de conférences, Faculté de pharmacie' }), F('trainerSign', 'Signature scannée du formateur (PNG)', 'image', { show: isT('formation', 'workshop', 'webinar') }),
       F('audience', 'Public cible', 'text', { show: isT('formation', 'workshop', 'webinar') }), F('prereq', 'Prérequis', 'text', { show: isT('formation', 'workshop') }),
       F('objectives', 'Objectifs (un par ligne)', 'textarea', { show: isT('formation', 'workshop', 'journee') }),
       F('seats', 'Nombre de places', 'number', { half: 1 }), F('participants', 'Participants (affiché après l’événement)', 'number', { half: 1 }),
@@ -2766,7 +2780,7 @@ A.members = (q) => {
 const MSTAT_LABEL = k => k === 'aucune' ? 'Sans adhésion' : (M_STATUS[k] || [k])[0];
 const MEMBER_COLS = [
   ['N° adhérent', r => r.m && r.m.number || ''], ['Titre', r => r.mb.title || ''], ['Prénom', r => r.mb.firstName || ''], ['Nom', r => r.mb.lastName || ''], ['E-mail', r => r.u.email || ''],
-  ['Téléphone', r => r.mb.phone || ''], ['Wilaya', r => r.mb.wilaya || r.mb.city || ''], ['Profession', r => r.mb.profession || ''], ['Fonction', r => r.mb.fonction || ''], ['Spécialité', r => r.mb.specialty || ''],
+  ['Téléphone', r => r.mb.phone || ''], ['WhatsApp', r => r.mb.whatsapp === true ? 'Oui' : r.mb.whatsapp === false ? (r.mb.whatsappPhone ? 'Autre : ' + r.mb.whatsappPhone : 'Non') : ''], ['Wilaya', r => r.mb.wilaya || r.mb.city || ''], ['Profession', r => r.mb.profession || ''], ['Fonction', r => r.mb.fonction || ''], ['Spécialité', r => r.mb.specialty || ''],
   ['Organisme', r => r.mb.institution || ''], ['Secteur', r => r.mb.sector || ''], ['Centres d’intérêt', r => (r.mb.interests || []).join(', ')],
   ['Catégorie', r => r.m ? catName(r.m.categoryId) : ''], ['Statut', r => MSTAT_LABEL(msEff(r.m))], ['Paiement', r => r.m ? (r.m.paid ? 'Réglé' : 'Non réglé') : ''],
   ['Date de la demande', r => r.m && (r.m.submittedAt || '').slice(0, 10) || ''], ['Début', r => r.m && r.m.start || ''], ['Expiration', r => r.m && r.m.end || ''], ['Compte', r => r.u.active === false ? 'Suspendu' : 'Actif']];
@@ -2805,7 +2819,7 @@ function importPlan(rows) {
   const findStatus = v => { const x = nrm(v); if (!x) return ''; if (x === 'sans adhesion' || x === 'aucune') return 'aucune'; const k = Object.keys(M_STATUS).find(k => k === x.replace(/ /g, '_') || nrm(M_STATUS[k][0]) === x); return k || (/activ|valid/.test(x) ? 'validee' : /expir/.test(x) ? 'expiree' : /attente/.test(x) ? 'attente_paiement' : /recu|envoy/.test(x) ? 'envoyee' : /annul|refus/.test(x) ? 'refusee' : null); };
   const items = rows.slice(1).map((r, i) => {
     const g = k => map[k] != null ? r[map[k]] : '', it = { line: i + 2, errors: [], warn: [] };
-    it.d = { number: String(g('number')).trim(), title: String(g('title')).trim(), firstName: String(g('firstName')).trim(), lastName: String(g('lastName')).trim(), email: String(g('email')).trim().toLowerCase(), phone: String(g('phone')).trim(),
+    it.d = { number: String(g('number')).trim(), title: String(g('title')).trim(), firstName: nameCase(g('firstName')), lastName: nameCase(g('lastName')), email: String(g('email')).trim().toLowerCase(), phone: String(g('phone')).trim(),
       wilaya: String(g('wilaya')).trim(), profession: String(g('profession')).trim(), fonction: String(g('fonction')).trim(), specialty: String(g('specialty')).trim(), institution: String(g('institution')).trim(), sector: String(g('sector')).trim(),
       interests: String(g('interests')).split(/[,;|]/).map(x => x.trim()).filter(Boolean), paid: /^(oui|yes|regle|paye|1|true)/.test(nrm(g('paid'))), submittedAt: toISO(g('submittedAt')), start: toISO(g('start')), end: toISO(g('end')) };
     it.cat = findCat(g('category')); it.status = findStatus(g('status'));
@@ -2856,18 +2870,52 @@ async function runImport() {
   toast(`Import terminé : ${created} nouveau(x) membre(s), ${updated} mis à jour, ${ms} adhésion(s)${failed ? `, ${failed} compte(s) refusé(s) par le serveur` : ''}.`, failed ? 'err' : 'ok'); render();
 }
 const MEMBER_FIELDS = [F('title', 'Titre', 'select', { options: () => ['', 'Pr', 'Dr', 'M.', 'Mme', 'Mlle'].map(x => [x, x || '—']), half: 1 }), F('firstName', 'Prénom', 'text', { req: 1, half: 1 }), F('lastName', 'Nom', 'text', { req: 1, half: 1 }), F('profession', 'Profession', 'text', { half: 1 }), F('specialty', 'Spécialité', 'text', { half: 1 }), F('institution', 'Institution', 'text', { half: 1 }), F('city', 'Ville', 'text', { half: 1 }), F('phone', 'Téléphone', 'tel', { half: 1 }), F('expertise', 'Expertise', 'text'), F('tags', 'Rôles dans l’annuaire', 'multi', { options: () => optsFrom(DIR_TAGS) })];
+
+/* ---- Paiement des inscriptions (formations, webinaires payants, ateliers…) ---- */
+const REG_PAY = { non_paye: ['Non payé', 'err'], en_cours: ['Paiement en cours', 'sky'], paye: ['Payé', 'ok'], exonere: ['Exonéré', 'grey'], rembourse: ['Remboursé', 'grey'], gratuit: ['Gratuit', 'grey'] };
+const regPay = r => r.payStatus || ((+r.amount || 0) > 0 ? 'non_paye' : 'gratuit');
+const regPayOK = r => ['paye', 'exonere', 'gratuit'].includes(regPay(r));
+const payChip = r => { const p = REG_PAY[regPay(r)] || REG_PAY.non_paye; return `<span class="chip ${p[1]}">${p[0]}</span>`; };
+const REG_PAY_TXT = 'Montant à régler : {montant} pour « {formation} ».\n\nVirement ou versement au profit de :\n  Algerian Society of Cosmetology\n  RIB : 000 00000 0000000000 00\n  Objet : FORMATION {prenom} {nom}\n\nOu règlement en espèces ou par chèque auprès du secrétariat de l’ASCo.\nDéclarez ensuite votre paiement dans « Mes inscriptions » en joignant le justificatif : votre inscription est validée dès sa vérification.';
+function regPayText(r) { const e = Q.get('events', r.eventId) || {}, mb = Q.col('members').find(m => m.userId === r.userId) || {};
+  return String(Q.settings().payment.trainingInstructions || REG_PAY_TXT).replace(/\{montant\}/g, money(r.amount || 0)).replace(/\{formation\}|\{type\}/g, L(e.title)).replace(/\{prenom\}/g, nameCase(mb.firstName)).replace(/\{nom\}/g, nameCase(mb.lastName)); }
+function regPayModal(r) { const e = Q.get('events', r.eventId) || {}, st = regPay(r);
+  openModal('Paiement de votre inscription', `<p><b>${esc(L(e.title))}</b> · ${fmtRange(e.date, e.endDate)}</p><p>Statut du paiement : ${payChip(r)}</p>
+    <div class="panel" style="background:#FDEFE9;border-color:#F3D9CC"><h3 style="margin-top:0">1. Réglez le montant</h3><pre style="white-space:pre-wrap;font:inherit;margin:0">${esc(regPayText(r))}</pre></div>
+    <form id="rpForm" data-form="reg-paydecl" novalidate><input type="hidden" name="id" value="${esc(r.id)}"><h3>2. Déclarez votre paiement</h3>
+     <div class="row3"><div class="field"><label class="req">Mode de paiement</label><select name="method" required>${(Q.settings().payment.methods || ADH.payModes).map(x => `<option ${r.payMethod === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>Référence</label><input name="ref" value="${esc(r.payRef || '')}" placeholder="N° de virement, bordereau, chèque…"></div><div class="field"><label class="req">Date du paiement</label><input type="date" name="date" required value="${esc(r.payDate || TODAY())}" max="${TODAY()}"></div></div>
+     <div class="field"><label>Justificatif (photo ou PDF, 3 Mo maximum)</label><input type="file" name="proof" accept="image/*,application/pdf">${r.payProof ? '<span class="hint">Un justificatif a déjà été transmis ; un nouveau fichier le remplace.</span>' : ''}</div>
+     <p class="err-msg" id="rp-err" role="alert"></p></form>`,
+    st === 'paye' || st === 'exonere' ? `<button class="btn btn-primary" data-act="close-modal">Fermer</button>` : `<button class="btn btn-outline" data-act="close-modal">Plus tard</button><button class="btn btn-primary" form="rpForm">Déclarer mon paiement</button>`); }
+function regPayEdit(r) { const e = Q.get('events', r.eventId) || {}, mb = Q.col('members').find(m => m.userId === r.userId) || {};
+  openModal('Paiement de l’inscription', `<p><b>${esc(memberName(mb))}</b> · ${esc(L(e.title))}</p>
+   <form id="rpaForm" data-form="reg-payadmin" novalidate><input type="hidden" name="id" value="${esc(r.id)}">
+    <div class="row3"><div class="field"><label>Statut</label><select name="st">${Object.entries(REG_PAY).map(([k, v]) => `<option value="${k}" ${regPay(r) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></div><div class="field"><label>Montant (DA)</label><input type="number" name="amount" min="0" value="${+r.amount || 0}"></div><div class="field"><label>Date du paiement</label><input type="date" name="date" value="${esc(r.paidAt || r.payDate || TODAY())}"></div></div>
+    <div class="row2"><div class="field"><label>Mode</label><select name="method"><option value=""></option>${(Q.settings().payment.methods || ADH.payModes).map(x => `<option ${r.payMethod === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>Référence</label><input name="ref" value="${esc(r.payRef || '')}"></div></div>
+    <div class="field"><label>Note interne</label><input name="note" value="${esc(r.payNote || '')}"></div>
+    ${r.payProof ? `<p><a class="btn btn-sm btn-outline" href="${esc(r.payProof)}" target="_blank" rel="noopener" download="justificatif-${esc(r.id)}">Ouvrir le justificatif transmis</a> <span class="xs muted">déclaré le ${fmtDate((r.payDeclaredAt || '').slice(0, 10))}</span></p>` : '<p class="xs muted">Aucun justificatif transmis.</p>'}</form>`,
+   `<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="rpaForm">${t('c.save')}</button>`); }
+async function setRegPay(r, st, extra = {}) { const prev = regPay(r);
+  const p = { payStatus: st, ...extra }; if (st === 'paye' && !p.paidAt) p.paidAt = r.paidAt || TODAY(); if (st !== 'paye') p.paidAt = st === 'rembourse' ? r.paidAt || '' : '';
+  await API.update('registrations', r.id, p); const e = Q.get('events', r.eventId) || {};
+  if (st !== prev && st === 'paye') await API.notify(r.userId, `Paiement reçu pour « ${L(e.title)} » : votre inscription est validée.`, '#/espace/inscriptions');
+  if (st !== prev && st === 'non_paye' && prev === 'en_cours') await API.notify(r.userId, `Votre paiement pour « ${L(e.title)} » n’a pas pu être vérifié. Merci de contacter le secrétariat ou de déclarer à nouveau votre paiement.`, '#/espace/inscriptions'); }
 A.registrations = (q) => {
   const evs = Q.where('events', e => roleTypes().includes(e.type)).sort((a, b) => b.date.localeCompare(a.date));
   const ev = q.event ? Q.get('events', q.event) : null;
   let rows = Q.where('registrations', r => (!ev || r.eventId === ev.id) && evs.some(e => e.id === r.eventId)).map(r => ({ r, e: Q.get('events', r.eventId), mb: Q.col('members').find(m => m.userId === r.userId) || {}, u: Q.get('users', r.userId) || {} }));
   if (q.st) rows = rows.filter(x => x.r.status === q.st);
+  const allRows = rows; if (q.pay) rows = rows.filter(x => regPay(x.r) === q.pay);
   rows.sort((a, b) => (b.r.date || '').localeCompare(a.r.date || ''));
-  EXPORTS.registrations = { rows, name: 'Inscriptions' + (ev ? ' ' + L(ev.title) : ''), cols: [['Événement', x => L(x.e.title)], ['Participant', x => memberName(x.mb)], ['E-mail', x => x.u.email], ['Statut', x => x.r.status], ['Présent', x => x.r.present ? 'oui' : 'non'], ['Badge', x => x.r.badge || ''], ['Date', x => x.r.date]] };
+  const act = allRows.filter(x => x.r.status !== 'annulee'), cnt = k => act.filter(x => regPay(x.r) === k).length, cashed = act.filter(x => regPay(x.r) === 'paye').reduce((t, x) => t + (+x.r.amount || 0), 0), due = act.filter(x => ['non_paye', 'en_cours'].includes(regPay(x.r))).reduce((t, x) => t + (+x.r.amount || 0), 0);
+  const qs = k => `#/admin/registrations?${ev ? 'event=' + ev.id + '&' : ''}${q.st ? 'st=' + q.st + '&' : ''}pay=${k}`;
+  EXPORTS.registrations = { rows, name: 'Inscriptions' + (ev ? ' ' + L(ev.title) : ''), cols: [['Événement', x => L(x.e.title)], ['Participant', x => memberName(x.mb)], ['E-mail', x => x.u.email], ['Téléphone', x => x.mb.phone || ''], ['WhatsApp', x => x.mb.whatsapp === true ? 'Oui' : x.mb.whatsapp === false ? (x.mb.whatsappPhone || 'Non') : ''], ['Statut', x => x.r.status], ['Montant (DA)', x => +x.r.amount || 0], ['Paiement', x => REG_PAY[regPay(x.r)][0]], ['Mode', x => x.r.payMethod || ''], ['Référence', x => x.r.payRef || ''], ['Payé le', x => x.r.paidAt || ''], ['Présent', x => x.r.present ? 'oui' : 'non'], ['Badge', x => x.r.badge || ''], ['Date', x => x.r.date]] };
   return adminHead('Inscriptions', ev ? esc(L(ev.title)) + ` : ${rows.filter(x => x.r.status === 'confirmee').length} confirmée(s)${ev.seats ? ' sur ' + ev.seats + ' places' : ''}` : 'Toutes les inscriptions aux événements, formations et webinaires.', `${exportBtns('registrations')}${ev ? `<button class="btn btn-sm btn-primary" data-act="issue-certs" data-id="${ev.id}">Émettre les certificats aux présents</button>` : ''}`) +
     `<div class="filters"><select aria-label="Événement" data-nav="#/admin/registrations?event=__"><option value="">Tous les événements</option>${evs.map(e => `<option value="${e.id}" ${ev && ev.id === e.id ? 'selected' : ''}>${esc(L(e.title))} (${e.date})</option>`).join('')}</select>
      <div class="seg">${[['', 'Toutes'], ['confirmee', 'Confirmées'], ['attente', 'Liste d’attente'], ['annulee', 'Annulées']].map(x => `<a href="#/admin/registrations?${ev ? 'event=' + ev.id + '&' : ''}st=${x[0]}" class="${(q.st || '') === x[0] ? 'on' : ''}">${x[1]}</a>`).join('')}</div>${liveSearch(t('c.search'), '#regt tbody')}</div>
-    ${rows.length ? `<div class="table-wrap" id="regt"><table class="t"><thead><tr><th>Participant</th><th>Événement</th><th>Inscrit le</th><th>Statut</th><th>Présence</th><th></th></tr></thead><tbody>${rows.map(x => `<tr data-search="${esc((memberName(x.mb) + ' ' + x.u.email + ' ' + L(x.e.title)).toLowerCase())}"><td><b>${esc(memberName(x.mb) || x.u.email)}</b><div class="xs muted">${esc(x.u.email || '')}</div></td><td class="small">${esc(L(x.e.title))}</td><td class="small">${fmtDate(x.r.date)}</td><td><span class="chip ${x.r.status === 'confirmee' ? 'ok' : x.r.status === 'attente' ? 'warn' : 'grey'}">${x.r.status === 'confirmee' ? 'Confirmée' : x.r.status === 'attente' ? 'Liste d’attente' : 'Annulée'}</span></td><td><label class="check mb0"><input type="checkbox" data-act="reg-present" data-id="${x.r.id}" ${x.r.present ? 'checked' : ''}> Présent</label></td>
-     <td class="actions">${x.r.status === 'attente' ? `<button class="btn btn-sm btn-outline" data-act="reg-confirm" data-id="${x.r.id}">Confirmer</button>` : ''}${x.r.badge ? `<button class="btn btn-sm btn-ghost" data-act="print-badge" data-id="${x.r.id}">Badge</button>` : ''}${x.r.status !== 'annulee' ? `<button class="btn btn-sm btn-ghost" data-act="reg-cancel" data-id="${x.r.id}">Annuler</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Aucune inscription.</div>`}`;
+    <div class="filters"><span class="small muted">Paiement :</span><div class="seg"><a href="${qs('')}" class="${!q.pay ? 'on' : ''}">Tous</a>${['non_paye', 'en_cours', 'paye', 'exonere', 'rembourse', 'gratuit'].map(k => `<a href="${qs(k)}" class="${q.pay === k ? 'on' : ''}">${REG_PAY[k][0]} (${cnt(k)})</a>`).join('')}</div><span class="small">Encaissé : <b>${cashed.toLocaleString('fr-FR').replace(/\u202f/g, ' ')} DA</b> · Reste à encaisser : <b>${due.toLocaleString('fr-FR').replace(/\u202f/g, ' ')} DA</b></span></div>
+    ${rows.length ? `<div class="table-wrap" id="regt"><table class="t"><thead><tr><th>Participant</th><th>Événement</th><th>Inscrit le</th><th>Statut</th><th>Paiement</th><th>Présence</th><th></th></tr></thead><tbody>${rows.map(x => `<tr data-search="${esc((memberName(x.mb) + ' ' + x.u.email + ' ' + L(x.e.title)).toLowerCase())}"><td><b>${esc(memberName(x.mb) || x.u.email)}</b><div class="xs muted">${esc(x.u.email || '')}</div></td><td class="small">${esc(L(x.e.title))}</td><td class="small">${fmtDate(x.r.date)}</td><td><span class="chip ${x.r.status === 'confirmee' ? 'ok' : x.r.status === 'attente' ? 'warn' : 'grey'}">${x.r.status === 'confirmee' ? 'Confirmée' : x.r.status === 'attente' ? 'Liste d’attente' : 'Annulée'}</span></td><td style="min-width:150px"><select class="sm" aria-label="Statut du paiement" data-act-change="reg-pay" data-id="${x.r.id}" style="padding:4px 6px;font-size:.82rem">${Object.entries(REG_PAY).map(([k, v]) => `<option value="${k}" ${regPay(x.r) === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select><div class="xs muted">${+x.r.amount ? money(x.r.amount) : 'Gratuit'}${x.r.payMethod ? ' · ' + esc(x.r.payMethod) : ''}${x.r.payProof ? ' · justificatif' : ''}</div></td><td><label class="check mb0"><input type="checkbox" data-act="reg-present" data-id="${x.r.id}" ${x.r.present ? 'checked' : ''}> Présent</label></td>
+     <td class="actions"><button class="btn btn-sm btn-ghost" data-act="reg-pay-edit" data-id="${x.r.id}">Paiement</button>${x.r.status === 'attente' ? `<button class="btn btn-sm btn-outline" data-act="reg-confirm" data-id="${x.r.id}">Confirmer</button>` : ''}${x.r.badge ? `<button class="btn btn-sm btn-ghost" data-act="print-badge" data-id="${x.r.id}">Badge</button>` : ''}${x.r.status !== 'annulee' ? `<button class="btn btn-sm btn-ghost" data-act="reg-cancel" data-id="${x.r.id}">Annuler</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Aucune inscription.</div>`}`;
 };
 A.certificates = () => {
   const rows = Q.col('certificates').map(c => ({ c, e: Q.get('events', c.eventId) || {}, mb: Q.col('members').find(m => m.userId === c.userId) || {} })).sort((a, b) => b.c.issuedAt.localeCompare(a.c.issuedAt));
@@ -2900,6 +2948,9 @@ A.settings = () => {
    <h3 class="mt">Coordonnées</h3><div class="row2"><div class="field"><label>Adresse</label><input name="c_address" value="${esc(s.contact.address)}"></div><div class="field"><label>Téléphone</label><input name="c_phone" value="${esc(s.contact.phone)}"></div><div class="field"><label>E-mail</label><input type="email" name="c_email" value="${esc(s.contact.email)}"></div><div class="field"><label>Horaires</label><input name="c_hours" value="${esc(s.contact.hours || '')}"></div></div>
    <h3 class="mt">Réseaux sociaux</h3><div class="row2">${['facebook', 'instagram', 'linkedin', 'youtube'].map(k => `<div class="field"><label>${k}</label><input type="url" name="so_${k}" value="${esc(s.social[k] || '')}" placeholder="https://"></div>`).join('')}</div>
    <h3 class="mt">Paiement des cotisations</h3><label class="check"><input type="checkbox" name="p_required" ${s.payment.required ? 'checked' : ''}> Le paiement conditionne l’accès à la carte de membre</label><div class="field"><label>Modes de paiement (un par ligne)</label><textarea name="p_methods" rows="3">${esc(s.payment.methods.join('\n'))}</textarea></div>
+   <h3 class="mt">Paiement des formations et événements payants</h3><div class="field"><label>Instructions affichées après l’inscription</label><textarea name="p_training" rows="7">${esc(s.payment.trainingInstructions || REG_PAY_TXT)}</textarea><span class="hint">Variables : {montant}, {formation}, {prenom}, {nom}.</span></div>
+   <h3 class="mt">Signature des certificats et attestations</h3><p class="small muted">Même signataire que les attestations du congrès. Le formateur de chaque formation signe aussi (nom et signature dans la fiche de la formation).</p>
+   <div class="row3"><div class="field"><label>Nom du président</label><input name="cs_name" value="${esc(certSign().name)}"></div><div class="field"><label>Qualité</label><input name="cs_role" value="${esc(certSign().role)}"></div><div class="field"><label>Signature scannée (PNG fond transparent)</label><input type="hidden" name="cs_img" value="${esc(certSign().image || '')}"><input type="file" accept="image/*" data-img="cs_img"><img class="preview-img ${certSign().image ? '' : 'hidden'}" data-prev="cs_img" src="${esc(certSign().image || '')}" alt="" style="max-height:60px"></div></div>
    <h3 class="mt">Référencement</h3><div class="field"><label>Titre (meta title)</label><input name="seo_title" value="${esc(s.seo.title)}" maxlength="70"></div><div class="field"><label>Description (meta description)</label><textarea name="seo_desc" rows="2" maxlength="170">${esc(s.seo.description)}</textarea></div>
    <label class="check"><input type="checkbox" name="demo" ${s.showDemoBar ? 'checked' : ''}> Afficher le bandeau « version de démonstration »</label>
    <button class="btn btn-primary mt">${t('c.save')}</button></form>`;
@@ -3095,11 +3146,11 @@ const ACT = {
     const amount = member && e.priceMember != null ? e.priceMember : e.price || 0;
     const doIt = async () => {
       const status = left === 0 ? 'attente' : 'confirmee';
-      const r = await API.create('registrations', { eventId: e.id, userId: u.id, status, present: false, date: TODAY(), amount, badge: e.type === 'congres' ? API.nextNumber('BDG') : undefined }, false);
-      await API.notify(u.id, status === 'attente' ? `Vous êtes sur liste d’attente pour « ${L(e.title)} ».` : `Votre inscription à « ${L(e.title)} » est confirmée.`, '#/espace/inscriptions');
-      toast(status === 'attente' ? 'Inscription en liste d’attente.' : 'Inscription confirmée.', 'ok'); render();
+      const r = await API.create('registrations', { eventId: e.id, userId: u.id, status, present: false, date: TODAY(), amount, payStatus: amount ? 'non_paye' : 'gratuit', badge: e.type === 'congres' ? API.nextNumber('BDG') : undefined }, false);
+      await API.notify(u.id, status === 'attente' ? `Vous êtes sur liste d’attente pour « ${L(e.title)} ».` : amount ? `Votre place à « ${L(e.title)} » est réservée. Réglez ${money(amount)} puis déclarez votre paiement pour valider l’inscription.` : `Votre inscription à « ${L(e.title)} » est confirmée.`, '#/espace/inscriptions');
+      render(); if (amount && status !== 'attente') regPayModal(r); else toast(status === 'attente' ? 'Inscription en liste d’attente.' : 'Inscription confirmée.', 'ok');
     };
-    if (amount) confirmBox(`Inscription à « ${L(e.title)} ». Montant : ${money(amount)}${member ? ' (tarif membre)' : ''}. Le règlement s’effectue auprès du secrétariat ou sur place ; le paiement en ligne sera proposé ultérieurement.`, doIt, 'Confirmer mon inscription', false);
+    if (amount) confirmBox(`Inscription à « ${L(e.title)} ». Montant : ${money(amount)}${member ? ' (tarif membre)' : ''}. Votre place est réservée dès maintenant ; l’inscription est validée après réception et vérification du paiement.`, doIt, 'Réserver et payer', false);
     else doIt();
   },
   unregister: el => confirmBox('Annuler cette inscription ?', async () => {
@@ -3183,10 +3234,12 @@ const ACT = {
   }, 'Générer', false),
   'user-new': () => openModal('Créer un compte administrateur', `<form id="unForm" data-form="user-new" novalidate>${renderFields([F('email', 'E-mail', 'email', { req: 1 }), F('firstName', 'Prénom', 'text', { half: 1 }), F('lastName', 'Nom', 'text', { half: 1 }), F('role', 'Rôle', 'select', { options: () => Object.entries(ROLES).filter(r => r[0] !== 'member').map(([k, r]) => [k, r.label]) })], { role: 'admin' })}<p class="err-msg" id="un-err"></p></form>`, `<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="unForm">Créer</button>`),
   // ---- Inscriptions / certificats / paiements
+  'reg-pay-open': el => regPayModal(Q.get('registrations', el.dataset.id)),
+  'reg-pay-edit': el => regPayEdit(Q.get('registrations', el.dataset.id)),
   'reg-present': async el => { await API.update('registrations', el.dataset.id, { present: el.checked }); toast(el.checked ? 'Présence enregistrée.' : 'Présence retirée.'); },
   'reg-confirm': async el => { const r = Q.get('registrations', el.dataset.id); await API.update('registrations', r.id, { status: 'confirmee' }); await API.notify(r.userId, `Votre inscription à « ${L(Q.get('events', r.eventId).title)} » est confirmée.`, '#/espace/inscriptions'); render(); },
   'reg-cancel': el => confirmBox('Annuler cette inscription ?', async () => { await API.update('registrations', el.dataset.id, { status: 'annulee' }); render(); }, 'Annuler l’inscription'),
-  'issue-certs': el => { const e = Q.get('events', el.dataset.id); const pres = Q.where('registrations', r => r.eventId === e.id && r.present && r.status === 'confirmee'); confirmBox(`Émettre un certificat pour ${pres.length} participant(s) présent(s) à « ${L(e.title)} » ? Les certificats déjà émis ne sont pas dupliqués.`, async () => { let n = 0; for (const r of pres) if (await issueCert(r.userId, e.id)) n++; toast(`${n} certificat(s) émis.`, 'ok'); render(); }, 'Émettre', false); },
+  'issue-certs': el => { const e = Q.get('events', el.dataset.id); const all = Q.where('registrations', r => r.eventId === e.id && r.present && r.status === 'confirmee'), pres = all.filter(regPayOK), skip = all.length - pres.length; confirmBox(`Émettre un certificat pour ${pres.length} participant(s) présent(s) et en règle à « ${L(e.title)} » ?${skip ? ` ${skip} présent(s) dont le paiement n’est pas réglé ne recevront pas de certificat pour l’instant.` : ''} Les certificats déjà émis ne sont pas dupliqués.`, async () => { let n = 0; for (const r of pres) if (await issueCert(r.userId, e.id)) n++; toast(`${n} certificat(s) émis.`, 'ok'); render(); }, 'Émettre', false); },
   'cert-revoke': async el => { const c = Q.get('certificates', el.dataset.id); await API.update('certificates', c.id, { revoked: !c.revoked }); render(); },
   'cert-new': () => openModal('Émettre un certificat', `<form id="cnForm" data-form="cert-new">${renderFields([F('userId', 'Titulaire', 'select', { options: () => Q.col('members').map(m => [m.userId, memberName(m)]).sort((a, b) => a[1].localeCompare(b[1])) }), F('eventId', 'Événement', 'select', { options: () => Q.col('events').map(e => [e.id, L(e.title)]) })], {})}</form>`, `<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="cnForm">Émettre</button>`),
   'pay-new': () => openModal('Enregistrer un paiement', `<form id="pnForm" data-form="pay-new">${renderFields([F('userId', 'Membre', 'select', { options: () => Q.col('members').map(m => [m.userId, memberName(m)]).sort((a, b) => a[1].localeCompare(b[1])) }), F('amount', 'Montant (DA)', 'number', { req: 1, half: 1 }), F('date', 'Date', 'date', { half: 1 }), F('method', 'Mode', 'select', { options: () => Q.settings().payment.methods.map(x => [x, x]), half: 1 }), F('reference', 'Référence', 'text', { half: 1 }), F('object', 'Objet', 'text')], { date: TODAY() })}</form>`, `<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="pnForm">${t('c.save')}</button>`),
@@ -3207,6 +3260,9 @@ function albumManager(id) {
     `<button class="btn btn-primary" data-act="photo-save" data-a="${a.id}">Enregistrer les légendes</button>`, { wide: true, noFocus: true });
 }
 const CHANGE = {
+  'namecase': el => { el.value = nameCase(el.value); },
+  'wa-toggle': el => { const b = $('#s-wa2'); if (b) b.classList.toggle('hidden', el.value !== 'non'); },
+  'reg-pay': async el => { const r = Q.get('registrations', el.dataset.id); await setRegPay(r, el.value); toast('Paiement : ' + REG_PAY[el.value][0] + '.', 'ok'); render(); },
   'bm-set': el => { bmLoad(); bmSetPath(el.dataset.p, el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : +el.value) : el.value); bmSave(); if (['from', 'to'].includes(el.dataset.p)) render(); },
   'bm-toggle': el => { bmLoad(); const box = BMD[el.dataset.k]; box[el.dataset.id] = { ...(box[el.dataset.id] || {}), on: el.checked }; bmSave(); render(); },
   'bm-photo': async el => { const f = el.files[0]; if (!f) return; bmLoad(); bmSetPath(el.dataset.p, await resizeImage(f, 1400, .82)); bmSave(); render(); },
@@ -3283,8 +3339,12 @@ const FORMS = {
   signup: async f => {
     const err = $('#signup-err'); const email = fval(f, 'email').toLowerCase(), p1 = f.elements.namedItem('password').value, p2 = f.elements.namedItem('password2').value;
     if (fval(f, 'website')) return;
+    if (!fval(f, 'title')) return err.textContent = 'Choisissez votre titre.';
     if (!fval(f, 'firstName') || !fval(f, 'lastName')) return err.textContent = 'Indiquez votre prénom et votre nom.';
     if (!isEmail(email)) return err.textContent = 'Adresse e-mail invalide.';
+    if (fval(f, 'phone').replace(/\D/g, '').length < 9) return err.textContent = 'Indiquez un numéro de téléphone valide (9 chiffres au moins).';
+    const wa = (f.querySelector('input[name=wa]:checked') || {}).value; if (!wa) return err.textContent = 'Précisez si votre numéro de téléphone est sur WhatsApp.';
+    if (!fval(f, 'wilaya') || !fval(f, 'profession') || !fval(f, 'institution')) return err.textContent = 'Renseignez la wilaya, la profession et l’établissement.';
     if (Q.col('users').some(u => u.email === email)) return err.textContent = 'Un compte existe déjà avec cette adresse. Connectez-vous.';
     if (!pwdPolicy(p1)) return err.textContent = 'Le mot de passe doit comporter 8 caractères, dont une lettre et un chiffre.';
     if (p1 !== p2) return err.textContent = 'Les deux mots de passe ne correspondent pas.';
@@ -3295,7 +3355,7 @@ const FORMS = {
       if (why) { DB.data.users = DB.col('users').filter(x => x.id !== u.id); SYNC.forget('users', u.id); return err.textContent = /déjà/.test(why) ? 'Un compte existe déjà avec cette adresse. Connectez-vous.' : 'Création du compte impossible : ' + why + '.'; }
       const lg = await Auth.login(email, p1); if (!lg.ok) return err.textContent = lg.msg;
     }
-    await API.create('members', { userId: u.id, firstName: fval(f, 'firstName'), lastName: fval(f, 'lastName'), privacy: { listed: false, fields: [] }, tags: [] }, false);
+    await API.create('members', { userId: u.id, title: fval(f, 'title'), firstName: fval(f, 'firstName'), lastName: fval(f, 'lastName'), phone: fval(f, 'phone'), whatsapp: wa === 'oui', whatsappPhone: wa === 'oui' ? fval(f, 'phone') : fval(f, 'waPhone'), wilaya: fval(f, 'wilaya'), city: fval(f, 'wilaya'), profession: fval(f, 'profession'), institution: fval(f, 'institution'), privacy: { listed: false, fields: [] }, tags: [] }, false);
     await API.notify(u.id, 'Bienvenue sur le portail de l’ASCo. Complétez votre demande d’adhésion pour accéder à tous les services.', '#/adhesion/formulaire');
     if (!SERVER) await Auth.login(email, p1); toast('Compte créé.', 'ok');
     go(fval(f, 'next') ? '#' + fval(f, 'next') : '#/adhesion/formulaire');
@@ -3335,6 +3395,7 @@ const FORMS = {
     const mb = Auth.member(); if (!fval(f, 'firstName') || !fval(f, 'lastName')) return toast('Prénom et nom obligatoires.', 'err');
     const p = {}; ['title', 'firstName', 'lastName', 'profession', 'specialty', 'institution', 'city', 'phone', 'expertise', 'bio'].forEach(k => p[k] = fval(f, k));
     const ph = fval(f, 'photo'); if (ph) p.photo = ph;
+    const wv = fval(f, 'whatsapp'); if (wv) { p.whatsapp = wv === 'oui'; p.whatsappPhone = wv === 'oui' ? p.phone : fval(f, 'whatsappPhone'); }
     p.tags = $$('input[name=tags]:checked', f).map(i => i.value);
     p.privacy = { listed: fval(f, 'listed'), fields: $$('input[name=fields]:checked', f).map(i => i.value) };
     await API.update('members', mb.id, p, false); toast('Profil enregistré.', 'ok'); render();
@@ -3379,6 +3440,14 @@ const FORMS = {
     closeModal(); toast('Enregistré.', 'ok'); render();
   },
   content: async f => { const o = collectFields(f, CONTENT_FIELDS); Object.assign(DB.data.pages, o); audit('modification', 'pages', '-', 'Pages institutionnelles'); DB.save(); toast('Contenus enregistrés.', 'ok'); },
+  'reg-paydecl': async f => { const r = Q.get('registrations', fval(f, 'id')), err = $('#rp-err'); if (!fval(f, 'method') || !fval(f, 'date')) return err.textContent = 'Indiquez le mode et la date du paiement.';
+    const file = f.elements.namedItem('proof').files[0]; let proof = r.payProof || '';
+    if (file) { if (file.size > 3 * 1024 * 1024) return err.textContent = 'Le justificatif dépasse 3 Mo.'; proof = /^image\//.test(file.type) ? await resizeImage(file, 1600, .82) : await readFile(file); }
+    await API.update('registrations', r.id, { payStatus: 'en_cours', payMethod: fval(f, 'method'), payRef: fval(f, 'ref'), payDate: fval(f, 'date'), payProof: proof, payDeclaredAt: new Date().toISOString() }, false);
+    if (SERVER) { const why = await srvReject('registrations', r.id); if (why) return err.textContent = 'Déclaration refusée : ' + why + '.'; }
+    closeModal(); toast('Paiement déclaré : il sera vérifié par le secrétariat.', 'ok'); render(); },
+  'reg-payadmin': async f => { const r = Q.get('registrations', fval(f, 'id')), st = fval(f, 'st');
+    await setRegPay(r, st, { amount: +fval(f, 'amount') || 0, payMethod: fval(f, 'method'), payRef: fval(f, 'ref'), payNote: fval(f, 'note'), ...(st === 'paye' ? { paidAt: fval(f, 'date') || TODAY() } : {}) }); closeModal(); toast('Paiement enregistré.', 'ok'); render(); },
   settings: async f => {
     const s = Q.settings();
     const stats = $$('[data-stat]', f).map(r => ({ label: { fr: $('[name=st_fr]', r).value.trim(), en: $('[name=st_en]', r).value.trim(), ar: $('[name=st_ar]', r).value.trim() }, value: $('[name=st_v]', r).value.trim() })).filter(x => x.label.fr || x.value);
@@ -3386,7 +3455,8 @@ const FORMS = {
     await API.saveSettings({ logo: fval(f, 'logo') || null, motto, tagline: fval(f, 'tagline'), stats,
       contact: { ...s.contact, address: fval(f, 'c_address'), phone: fval(f, 'c_phone'), email: fval(f, 'c_email'), hours: fval(f, 'c_hours') },
       social: { facebook: fval(f, 'so_facebook'), instagram: fval(f, 'so_instagram'), linkedin: fval(f, 'so_linkedin'), youtube: fval(f, 'so_youtube') },
-      payment: { ...s.payment, required: fval(f, 'p_required'), methods: lines(fval(f, 'p_methods')) },
+      payment: { ...s.payment, required: fval(f, 'p_required'), methods: lines(fval(f, 'p_methods')), trainingInstructions: fval(f, 'p_training') || REG_PAY_TXT },
+      certSign: { name: fval(f, 'cs_name') || CERT_SIGN_DEF.name, role: fval(f, 'cs_role') || CERT_SIGN_DEF.role, image: fval(f, 'cs_img') || '' },
       seo: { title: fval(f, 'seo_title'), description: fval(f, 'seo_desc') }, showDemoBar: fval(f, 'demo') });
     toast('Paramètres enregistrés.', 'ok'); render();
   },

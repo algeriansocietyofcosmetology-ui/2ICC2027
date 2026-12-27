@@ -110,3 +110,11 @@ Admin → Gestion → **Bilan moral** (secrétaire général et super admin).
 6. Textes : mot du président, introduction, faits marquants, perspectives, conclusion.
 7. Génération PDF (page de garde, sommaire paginé, chapitres numérotés, photos) ou Word (.doc avec photos intégrées, modifiable).
 Le brouillon est enregistré dans la base et repris à la prochaine connexion.
+
+
+## Inscriptions payantes, comptes et certificats (mise à jour)
+- **Paiement des formations** : à l'inscription, la place est réservée puis les instructions de paiement s'affichent (texte modifiable dans Paramètres → « Paiement des formations »). Le participant déclare son paiement (mode, référence, date, justificatif) depuis « Mes inscriptions ». Statuts : Non payé, Paiement en cours, Payé, Exonéré, Remboursé, Gratuit. Dans Admin → Inscriptions : colonne et filtre Paiement, montants encaissés et restant dus, fiche Paiement (justificatif), exports avec le statut de paiement. Le serveur empêche un participant de se déclarer « Payé ».
+- Les certificats groupés ne sont émis qu'aux présents en règle (payé, exonéré ou gratuit).
+- **Création de compte** : tous les champs sont obligatoires (titre, prénom, nom, e-mail, téléphone, WhatsApp oui/non, wilaya, profession, établissement, mot de passe).
+- **Noms** : prénoms et noms enregistrés et affichés avec une majuscule en début de mot (Amina Ben-Ali), y compris dans le congrès.
+- **Signatures** : certificats signés par le Président (même signataire que les attestations du congrès, modifiable dans Paramètres avec une signature scannée facultative) et par le formateur (nom, qualité et signature scannée dans la fiche de la formation).
