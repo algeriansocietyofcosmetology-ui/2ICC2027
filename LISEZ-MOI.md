@@ -125,3 +125,5 @@ Le brouillon est enregistré dans la base et repris à la prochaine connexion.
 - Globe de la page d'accueil : carte du monde en fins pointillés, Alger en doré.
 - **Traduction automatique** : dans tous les champs FR / EN / AR de l'admin, le texte français est traduit automatiquement vers l'anglais et l'arabe quand ces champs sont vides ; le bouton « Traduire depuis le français » retraduit à la demande. Les traductions restent modifiables et une correction manuelle n'est jamais écrasée automatiquement.
   Service utilisé : MyMemory (gratuit, sans configuration, quota limité). Pour une meilleure qualité, ajoutez dans Vercel `DEEPL_API_KEY` (DeepL, offre gratuite possible) ou `GOOGLE_TRANSLATE_KEY`. `TRANSLATE_EMAIL` (facultatif) augmente le quota MyMemory.
+
+- Boutons de traduction sous chaque champ FR / EN / AR : **→ Anglais**, **→ العربية**, **Les deux**, et **Google Traduction ↗** (ouvre le texte dans Google Traduction). Ordre des services : clé DeepL ou Google configurée dans Vercel (serveur), sinon Google Traduction directement depuis le navigateur, sinon MyMemory.

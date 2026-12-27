@@ -2610,7 +2610,7 @@ function fieldHTML(f, o) {
   let inp = '';
   switch (f.type) {
     case 'i18n': case 'i18nArea':
-      inp = `<div class="i18n-group" data-tr="${nm}">${['fr', 'en', 'ar'].map(l => `<div class="lg"><span>${l.toUpperCase()}</span>${f.type === 'i18n' ? `<input name="${nm}.${l}" value="${esc((v || {})[l] || (typeof v === 'string' && l === 'fr' ? v : ''))}" ${l === 'ar' ? 'dir="rtl"' : ''} ${l === 'fr' ? `id="${id}" data-act-change="tr-auto"` : 'data-act-change="tr-mark"'}>` : `<textarea name="${nm}.${l}" rows="${l === 'fr' ? 5 : 3}" ${l === 'ar' ? 'dir="rtl"' : ''} ${l === 'fr' ? `id="${id}" data-act-change="tr-auto"` : 'data-act-change="tr-mark"'}>${esc((v || {})[l] || '')}</textarea>`}</div>`).join('')}<div class="tr-bar"><button type="button" class="btn btn-sm btn-ghost" data-act="tr-group" data-nm="${nm}" title="Remplace l’anglais et l’arabe par la traduction automatique du français">↻ Traduire depuis le français</button><span class="xs muted tr-st"></span></div></div>`; break;
+      inp = `<div class="i18n-group" data-tr="${nm}">${['fr', 'en', 'ar'].map(l => `<div class="lg"><span>${l.toUpperCase()}</span>${f.type === 'i18n' ? `<input name="${nm}.${l}" value="${esc((v || {})[l] || (typeof v === 'string' && l === 'fr' ? v : ''))}" ${l === 'ar' ? 'dir="rtl"' : ''} ${l === 'fr' ? `id="${id}" data-act-change="tr-auto"` : 'data-act-change="tr-mark"'}>` : `<textarea name="${nm}.${l}" rows="${l === 'fr' ? 5 : 3}" ${l === 'ar' ? 'dir="rtl"' : ''} ${l === 'fr' ? `id="${id}" data-act-change="tr-auto"` : 'data-act-change="tr-mark"'}>${esc((v || {})[l] || '')}</textarea>`}</div>`).join('')}<div class="tr-bar"><span class="xs muted">Traduire le français :</span><button type="button" class="btn btn-sm btn-outline" data-act="tr-group" data-nm="${nm}" data-l="en" title="Traduire automatiquement en anglais (remplace le texte anglais)">→ Anglais</button><button type="button" class="btn btn-sm btn-outline" data-act="tr-group" data-nm="${nm}" data-l="ar" title="Traduire automatiquement en arabe (remplace le texte arabe)">→ العربية</button><button type="button" class="btn btn-sm btn-ghost" data-act="tr-group" data-nm="${nm}" data-l="en,ar">Les deux</button><button type="button" class="btn btn-sm btn-ghost" data-act="tr-google" data-nm="${nm}" data-l="en" title="Ouvrir le texte dans Google Traduction (nouvel onglet)">Google Traduction ↗</button><span class="xs muted tr-st"></span></div></div>`; break;
     case 'textarea': inp = `<textarea id="${id}" name="${nm}" rows="4">${esc(v || '')}</textarea>`; break;
     case 'select': inp = `<select id="${id}" name="${nm}">${f.options().map(x => `<option value="${esc(x[0])}" ${String(v ?? '') === String(x[0]) ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select>`; break;
     case 'multi': inp = `<div class="checks">${f.options().map(x => `<label class="check"><input type="checkbox" name="${nm}" value="${esc(x[0])}" ${(v || []).includes(x[0]) ? 'checked' : ''}> ${esc(x[1])}</label>`).join('') || '<span class="xs muted">Aucun élément disponible.</span>'}</div>`; break;
@@ -2928,15 +2928,26 @@ function regAddCalc() { const f = $('#raForm'); if (!f) return; const e = Q.get(
 
 /* ---- Traduction automatique du français vers l’anglais et l’arabe (modifiable ensuite) ---- */
 const TR_CACHE = {};
+/* Ordre : serveur (clé DeepL/Google configurée dans Vercel) → Google Traduction → MyMemory. */
+async function trGoogle(text, lang) { const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=' + lang + '&dt=t&q=' + encodeURIComponent(text)); if (!r.ok) throw new Error('Google ' + r.status); const j = await r.json(); return (j[0] || []).map(x => x[0]).join(''); }
+async function trMyMemory(text, lang) { const out = [];
+  for (const p of text.split(/(\n+)/)) { if (!p.trim()) { out.push(p); continue; } let cur = '', chunks = []; for (const sn of p.match(/[^.!?;:]+[.!?;:]*\s*/g) || [p]) { if ((cur + sn).length > 450 && cur) { chunks.push(cur); cur = ''; } cur += sn; } if (cur) chunks.push(cur);
+    const tr = []; for (const c of chunks) { const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(c.trim()) + '&langpair=fr|' + lang); const j = await r.json(); if (String(j.responseStatus) !== '200') throw new Error('MyMemory'); tr.push(j.responseData.translatedText); } out.push(tr.join(' ')); }
+  return out.join(''); }
 async function trText(text, lang) { text = String(text || '').trim(); if (!text) return ''; const k = lang + '|' + text; if (TR_CACHE[k]) return TR_CACHE[k];
-  if (!SERVER) throw new Error('traduction disponible sur le site déployé'); const r = await srv('ascoTranslate', text, lang); return TR_CACHE[k] = r.text || ''; }
-async function trGroup(nm, force) { const g = document.querySelector(`.i18n-group[data-tr="${nm}"]`); if (!g) return; const fr = g.querySelector(`[name="${nm}.fr"]`), st = g.querySelector('.tr-st');
+  const tries = [...(SERVER ? [() => srv('ascoTranslate', text, lang).then(r => r.text)] : []), () => trGoogle(text, lang), () => trMyMemory(text, lang)];
+  for (const f of tries) { try { const t = await f(); if (t && t.trim()) return TR_CACHE[k] = t; } catch (e) { /* service suivant */ } }
+  throw new Error('aucun service de traduction n’a répondu. Utilisez « Google Traduction » pour traduire dans un nouvel onglet.'); }
+async function trGroup(nm, force, langs = ['en', 'ar']) { const g = document.querySelector(`.i18n-group[data-tr="${nm}"]`); if (!g) return; const fr = g.querySelector(`[name="${nm}.fr"]`), st = g.querySelector('.tr-st');
   if (!fr || !fr.value.trim()) { if (force) toast('Saisissez d’abord le texte en français.', 'err'); return; }
-  const todo = ['en', 'ar'].map(l => g.querySelector(`[name="${nm}.${l}"]`)).filter(el => el && (force || !el.value.trim() || el.dataset.auto === '1'));
-  if (!todo.length) return; st.textContent = 'Traduction…';
+  const todo = langs.map(l => g.querySelector(`[name="${nm}.${l}"]`)).filter(el => el && (force || !el.value.trim() || el.dataset.auto === '1'));
+  if (!todo.length) return; st.textContent = 'Traduction en cours…'; g.querySelectorAll('.tr-bar button').forEach(b => b.disabled = true);
   try { for (const el of todo) { const l = el.name.split('.').pop(); el.value = await trText(fr.value, l); el.dataset.auto = '1'; el.classList.add('tr-auto'); }
     st.textContent = 'Traduit automatiquement : relisez et corrigez si besoin.'; }
-  catch (e) { st.textContent = ''; toast('Traduction impossible : ' + e.message, 'err'); } }
+  catch (e) { st.textContent = ''; toast('Traduction impossible : ' + e.message, 'err'); }
+  finally { g.querySelectorAll('.tr-bar button').forEach(b => b.disabled = false); } }
+function trOpenGoogle(nm, lang) { const g = document.querySelector(`.i18n-group[data-tr="${nm}"]`), fr = g && g.querySelector(`[name="${nm}.fr"]`); if (!fr || !fr.value.trim()) return toast('Saisissez d’abord le texte en français.', 'err');
+  window.open('https://translate.google.com/?sl=fr&tl=' + lang + '&op=translate&text=' + encodeURIComponent(fr.value.slice(0, 4500)), '_blank', 'noopener'); }
 A.registrations = (q) => {
   const evs = Q.where('events', e => roleTypes().includes(e.type)).sort((a, b) => b.date.localeCompare(a.date));
   const ev = q.event ? Q.get('events', q.event) : null;
@@ -3271,7 +3282,8 @@ const ACT = {
   }, 'Générer', false),
   'user-new': () => openModal('Créer un compte administrateur', `<form id="unForm" data-form="user-new" novalidate>${renderFields([F('email', 'E-mail', 'email', { req: 1 }), F('firstName', 'Prénom', 'text', { half: 1 }), F('lastName', 'Nom', 'text', { half: 1 }), F('role', 'Rôle', 'select', { options: () => Object.entries(ROLES).filter(r => r[0] !== 'member').map(([k, r]) => [k, r.label]) })], { role: 'admin' })}<p class="err-msg" id="un-err"></p></form>`, `<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="unForm">Créer</button>`),
   // ---- Inscriptions / certificats / paiements
-  'tr-group': el => trGroup(el.dataset.nm, true),
+  'tr-group': el => trGroup(el.dataset.nm, true, (el.dataset.l || 'en,ar').split(',')),
+  'tr-google': el => trOpenGoogle(el.dataset.nm, el.dataset.l || 'en'),
   'reg-add': el => regAddModal(el.dataset.id || ''),
   'reg-pay-open': el => regPayModal(Q.get('registrations', el.dataset.id)),
   'reg-pay-edit': el => regPayEdit(Q.get('registrations', el.dataset.id)),
