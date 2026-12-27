@@ -496,7 +496,7 @@ table.t{width:100%;border-collapse:collapse;font-size:.875rem}
 .cert .name{font-size:4cqw;color:var(--violet);margin:.5cqw 0 1.5cqw}
 .cert .txt{font-size:1.7cqw;max-width:70cqw;line-height:1.6}
 .cert .bottom{margin-top:auto;width:100%;display:flex;justify-content:space-between;align-items:flex-end;font-family:var(--sans);font-size:1.3cqw;color:var(--muted)}
-.cert .sigs{display:flex;gap:3cqw;align-items:flex-end}.cert .sig{text-align:center;min-width:19cqw;max-width:26cqw;display:flex;flex-direction:column;align-items:center}.cert .sig img{max-height:5.5cqw;max-width:18cqw;object-fit:contain;margin-bottom:.3cqw}.cert .sig i{display:block;height:4cqw}.cert .sig .r{font-size:1.05cqw;border-top:1px solid var(--line);padding-top:.5cqw;width:100%}.cert .sig b{font-size:1.4cqw;color:var(--violet);font-weight:600}.cert .sig small{font-size:.95cqw;line-height:1.3}
+.cert .psig{display:flex;align-items:flex-end;gap:1.6cqw}.cert .ptxt{display:flex;flex-direction:column;align-items:flex-end;text-align:right;max-width:40cqw}.cert .ptxt img{max-height:5.5cqw;max-width:18cqw;object-fit:contain;margin-bottom:.3cqw}.cert .ptxt .r{font-size:1.05cqw}.cert .ptxt>b{font-size:1.6cqw;color:var(--violet);font-weight:600}.cert .ptxt small{font-size:.95cqw}.cert .ptxt .v{font-size:.95cqw;margin-top:.5cqw}.cert .ptxt .v b{color:var(--violet)}.cert .ptxt .d{font-size:.9cqw;opacity:.8}.cert .psig .qrw{width:9.5cqw;flex:none}.cert .sig{text-align:center;min-width:19cqw;max-width:26cqw;display:flex;flex-direction:column;align-items:center}.cert .sig img{max-height:5.5cqw;max-width:18cqw;object-fit:contain;margin-bottom:.3cqw}.cert .sig i{display:block;height:4cqw}.cert .sig .r{font-size:1.05cqw;border-top:1px solid var(--line);padding-top:.5cqw;width:100%}.cert .sig b{font-size:1.4cqw;color:var(--violet);font-weight:600}.cert .sig small{font-size:.95cqw;line-height:1.3}
 .cert .qrw{width:11cqw;text-align:center}
 .cert .qrw canvas,.cert .qrw img{width:100%!important;height:auto!important}
 .receipt{max-width:640px;background:#fff;border:1px solid var(--line);padding:32px;margin-inline:auto;font-size:.95rem}
@@ -2370,10 +2370,12 @@ function cardHTML(ms, mb) {
 }
 const CERT_SIGN_DEF = { name: 'Pr Younes Zebbiche', role: 'Président de la Société Algérienne de Cosmétologie' };
 const certSign = () => ({ ...CERT_SIGN_DEF, ...(Q.settings().certSign || {}) });
-function certSigs(ev) { const P = certSign(), out = [];
-  if (ev.trainer) out.push(`<div class="sig">${ev.trainerSign ? `<img src="${esc(ev.trainerSign)}" alt="">` : '<i></i>'}<span class="r">${ev.type === 'webinar' ? 'L’intervenant' : 'Le formateur'}</span><b>${esc(ev.trainer)}</b>${ev.trainerRole ? `<small>${esc(ev.trainerRole)}</small>` : ''}</div>`);
-  out.push(`<div class="sig">${P.image ? `<img src="${esc(P.image)}" alt="">` : '<i></i>'}<span class="r">Le Président de l’ASCo — signé électroniquement</span><b>${esc(P.name)}</b><small>${esc(P.role)}</small></div>`);
-  return `<div class="sigs">${out.join('')}</div>`; }
+function certSigs(ev, ce) { const P = certSign();
+  const left = ev.trainer ? `<div class="sig">${ev.trainerSign ? `<img src="${esc(ev.trainerSign)}" alt="">` : '<i></i>'}<span class="r">${ev.type === 'webinar' ? 'L’intervenant' : 'Le formateur'}</span><b>${esc(ev.trainer)}</b>${ev.trainerRole ? `<small>${esc(ev.trainerRole)}</small>` : ''}</div>` : '<div></div>';
+  const right = `<div class="psig"><div class="ptxt">${P.image ? `<img src="${esc(P.image)}" alt="">` : ''}<span class="r">Le Président de l’ASCo — signé électroniquement</span><b>${esc(P.name)}</b><small>${esc(P.role)}</small>
+     <span class="v">Vérification : scannez le QR code · code <b>${esc(ce.code)}</b></span><span class="d">Délivré à Alger, le ${fmtDate(ce.issuedAt)}</span></div>
+     <div class="qrw" data-qr="${esc(verifyURL(ce.code))}" data-size="140"></div></div>`;
+  return left + right; }
 function certHTML(ce) {
   const mb = Q.col('members').find(m => m.userId === ce.userId) || {}, ev = Q.get('events', ce.eventId) || { title: '' };
   const kind = ce.kind === 'formation' ? 'Certificat de formation' : 'Certificat de participation';
@@ -2382,9 +2384,7 @@ function certHTML(ce) {
    <h2>${kind}</h2><p class="to">La Société Algérienne de Cosmétologie certifie que</p>
    <p class="name">${esc(memberName(mb))}</p>
    <p class="txt">a ${ce.kind === 'formation' ? 'suivi la formation' : 'participé à'} « ${esc(L(ev.title))} », ${ev.date ? 'organisé' + (ce.kind === 'formation' ? 'e' : '') + ' le ' + fmtRange(ev.date, ev.endDate) : ''}${ev.place ? ', ' + esc(ev.place) : ''}${ev.duration ? ', d’une durée de ' + esc(ev.duration) : ''}.</p>
-   <div class="bottom"><div class="qrw"><div data-qr="${esc(verifyURL(ce.code))}" data-size="140"></div><div style="margin-top:4px">${esc(ce.code)}</div></div>
-     <div>Délivré à Alger, le ${fmtDate(ce.issuedAt)}</div>
-     ${certSigs(ev)}</div></div></div>`;
+   <div class="bottom">${certSigs(ev, ce)}</div></div></div>`;
 }
 function receiptHTML(pay) {
   const mb = Q.col('members').find(m => m.userId === pay.userId) || {}, ms = Q.get('memberships', pay.membershipId);
