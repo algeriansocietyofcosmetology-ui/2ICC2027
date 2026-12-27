@@ -98,3 +98,15 @@ Dans `config.js`, mettez `""` aux deux adresses : tout fonctionne dans le naviga
 - Les contenus saisis (titres des sessions, noms) s'affichent tels quels ; les thématiques par défaut sont traduites.
 - Les e-mails, attestations et PDF restent en français.
 - Pour corriger ou ajouter une traduction : fichier `i18n-en.js`, une ligne `"texte français": "English text"`.
+
+
+## Bilan moral — constructeur de rapport d'activités
+Admin → Gestion → **Bilan moral** (secrétaire général et super admin).
+1. Page de garde : titre, sous-titre, période, destinataires, lieu, deux signataires.
+2. Activités organisées : tous les événements du site sur la période (congrès, formations, webinaires, ateliers…) avec case à cocher ; titre, contenu, photo (couverture/album ou import) et nombre de participants repris du site et modifiables.
+3. Participation à d'autres événements (ajout manuel : lieu, organisateur, représentants, photo).
+4. Productions : documents, guides, recommandations, publications, articles GRACE du site à cocher, plus ajouts manuels.
+5. Autres activités (ajout libre).
+6. Textes : mot du président, introduction, faits marquants, perspectives, conclusion.
+7. Génération PDF (page de garde, sommaire paginé, chapitres numérotés, photos) ou Word (.doc avec photos intégrées, modifiable).
+Le brouillon est enregistré dans la base et repris à la prochaine connexion.

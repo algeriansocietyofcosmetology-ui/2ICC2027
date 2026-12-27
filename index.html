@@ -405,6 +405,8 @@ table.t{width:100%;border-collapse:collapse;font-size:.875rem}
 .app-band{background:linear-gradient(120deg,#32184E,#4B2A6F);color:#fff;padding:18px 0}.app-band .container{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.app-band img{border-radius:14px;background:#fff;flex:0 0 auto}
 .app-band b{display:block;font-size:1.05rem}.app-band span{display:block;font-size:.88rem;color:#E7CCE2;max-width:62ch}.app-band-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.app-x{background:none;border:0;color:#E7CCE2;font-size:1.4rem;cursor:pointer;padding:0 6px}
 .u-app{background:none;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font:inherit;font-size:.8rem;cursor:pointer;color:inherit;margin-right:6px}.u-app[aria-pressed=true]{background:#EFE9F7;border-color:#C9B8E0}@media(max-width:720px){.u-app span{display:none}}
+.bm-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:#fff}.bm-item.on{border-color:#C9B8E0;background:#FCFAFE}.bm-fields{margin-top:10px}
+.bm-photo{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}.bm-photo>img{width:160px;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.bm-thumb{border:2px solid transparent;border-radius:6px;padding:0;background:none;cursor:pointer}.bm-thumb img{width:54px;height:40px;object-fit:cover;border-radius:4px;display:block}.bm-thumb.on{border-color:#4B2A6F}
 .rev-hero{padding:56px 0 44px;background:linear-gradient(170deg,#EFE9F7 0%,#EDF5FB 55%,#FAF9FC 100%)}.rev-hero h1{font-size:clamp(2.4rem,5vw,3.6rem);margin:10px 0 0}.rev-grid{display:grid;grid-template-columns:1.4fr .6fr;gap:40px;align-items:center}@media(max-width:860px){.rev-grid{grid-template-columns:1fr}}
 .rev-meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}.rev-meta span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:.82rem}
 .rev-cover{width:100%;max-width:260px;aspect-ratio:.72;object-fit:cover;border-radius:10px;box-shadow:0 20px 40px -18px rgba(50,24,78,.45);justify-self:center}.rev-cover-def{display:flex;flex-direction:column;justify-content:flex-end;padding:22px;background:linear-gradient(160deg,#4B2A6F,#2B0F3F 70%);color:#fff}.rev-cover-def b{font-size:2.4rem;letter-spacing:.04em}.rev-cover-def span{font-size:.85rem;color:#E7CCE2}
@@ -3048,8 +3050,14 @@ const ACT = {
   'fin-import': () => finImport().catch(e => toast(e.message, 'err')),
   'fin-report': async el => { const from = $('#fr-from').value, to = $('#fr-to').value, ev = $('#fr-ev').value; if (!from || !to || to < from) return toast('Choisissez une période valide.', 'err');
     try { if (el.dataset.v === 'pdf') { toast('Préparation du PDF…'); await finReportPDF(from, to, ev, $('#fr-img').checked); } else if (el.dataset.v === 'doc') finReportDOC(from, to, ev); else { toast('Préparation de l’archive…'); await finReportZIP(from, to, ev); } audit('bilan financier', 'finances', '-', el.dataset.v.toUpperCase() + ' ' + from + ' → ' + to); DB.save(); } catch (e) { toast('Export impossible : ' + e.message, 'err'); } },
-  'bm-preview': async () => { bmSaveTexts(); const D = await bmData(); $('#bm-out').innerHTML = `<div class="panel prose bm-prev">${bmHtml(D)}</div>`; },
-  'bm-dl': async el => { bmSaveTexts(); const D = await bmData(); if (D.to < D.from) return toast('Choisissez une période valide.', 'err'); try { if (el.dataset.v === 'pdf') await bmPDF(D); else wordDoc('Bilan moral ASCo', bmHtml(D), `Bilan_moral_ASCo_${D.from}_${D.to}.doc`); audit('bilan moral', 'bilan', '-', el.dataset.v.toUpperCase() + ' ' + D.from + ' → ' + D.to); DB.save(); } catch (e) { toast('Export impossible : ' + e.message, 'err'); } },
+  'bm-save': () => bmSave('Brouillon du rapport enregistré.'),
+  'bm-reset': () => confirmBox('Commencer un nouveau rapport ? Le brouillon actuel sera remplacé.', () => { BMD = bmNew(); bmSave(); render(); }, 'Nouveau rapport', false),
+  'bm-all': el => { bmLoad(); bmEvents().forEach(e => { BMD.ev[e.id] = { ...(BMD.ev[e.id] || {}), on: el.dataset.v === '1' }; }); bmSave(); render(); },
+  'bm-add': el => { bmLoad()[el.dataset.k].push({ id: uid('bm'), title: '', date: '', text: '' }); bmSave(); render(); },
+  'bm-del': el => { bmLoad()[el.dataset.k].splice(+el.dataset.i, 1); bmSave(); render(); },
+  'bm-pick': el => { const src = (BM_CHOICES[el.dataset.p] || [])[+el.dataset.i]; if (src) { bmSetPath(el.dataset.p, src); bmSave(); render(); } },
+  'bm-unphoto': el => { bmSetPath(el.dataset.p, ''); bmSave(); render(); },
+  'bm-gen': async el => { bmLoad(); if (BMD.to < BMD.from) return toast('Choisissez une période valide.', 'err'); bmSave(); toast('Préparation du rapport…'); try { if (el.dataset.v === 'pdf') await bmGenPDF(); else await bmGenDOC(); audit('bilan moral', 'bilan', '-', el.dataset.v.toUpperCase() + ' ' + BMD.from + ' → ' + BMD.to); DB.save(); } catch (e) { console.error(e); toast('Génération impossible : ' + e.message, 'err'); } },
   'app-install': () => APP.install(),
   'app-push': () => APP.toggle(),
   'app-banner-off': () => { try { localStorage.setItem('asco_app_banner', 'off'); } catch (e) { } render(); },
@@ -3199,6 +3207,9 @@ function albumManager(id) {
     `<button class="btn btn-primary" data-act="photo-save" data-a="${a.id}">Enregistrer les légendes</button>`, { wide: true, noFocus: true });
 }
 const CHANGE = {
+  'bm-set': el => { bmLoad(); bmSetPath(el.dataset.p, el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? '' : +el.value) : el.value); bmSave(); if (['from', 'to'].includes(el.dataset.p)) render(); },
+  'bm-toggle': el => { bmLoad(); const box = BMD[el.dataset.k]; box[el.dataset.id] = { ...(box[el.dataset.id] || {}), on: el.checked }; bmSave(); render(); },
+  'bm-photo': async el => { const f = el.files[0]; if (!f) return; bmLoad(); bmSetPath(el.dataset.p, await resizeImage(f, 1400, .82)); bmSave(); render(); },
   'rev-f': el => { REV[el.dataset.k] = el.value; render(); },
   'art-import': async el => { const f = el.files[0]; el.value = ''; if (!f) return; try { const r = await artImport(f); toast(`${r.c} article(s) importé(s)${r.skip ? `, ${r.skip} ligne(s) ignorée(s) (vides ou déjà présentes)` : ''}.`, 'ok'); render(); } catch (e) { toast(e.message, 'err'); } },
   'fin-f': el => { FIN.f[el.dataset.finf] = el.value; render(); },
@@ -3588,63 +3599,142 @@ async function finImport() { const have = new Set(finTx().map(x => x.sourceId).f
 /* =====================================================================
    BILAN MORAL (rapport d'activité) — secrétaire général et super admin
    ===================================================================== */
-let BM = { from: new Date().getFullYear() + '-01-01', to: '' };
-A.bilan = () => { const s = (Q.settings().bilanMoral) || {};
-  return adminHead('Bilan moral (rapport d’activité)', 'Accès réservé au secrétaire général (et au super admin). Le rapport est calculé à partir des données du portail et du congrès sur la période choisie.') +
-   `<div class="panel"><div class="row3"><div class="field"><label>Du</label><input type="date" id="bm-from" value="${esc(BM.from)}"></div><div class="field"><label>Au</label><input type="date" id="bm-to" value="${esc(BM.to || TODAY())}"></div><div class="field"><label>Signataire</label><input id="bm-sign" value="${esc(s.sign || 'Le Secrétaire Général')}"></div></div>
-    <div class="field"><label>Introduction (mot du président ou du secrétaire général)</label><textarea id="bm-intro" rows="4">${esc(s.intro || '')}</textarea></div>
-    <div class="field"><label>Faits marquants et commentaires</label><textarea id="bm-facts" rows="4">${esc(s.facts || '')}</textarea></div>
-    <div class="field"><label>Perspectives</label><textarea id="bm-persp" rows="3">${esc(s.persp || '')}</textarea></div>
-    <div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn btn-outline" data-act="bm-preview">Aperçu des chiffres</button><button class="btn btn-primary" data-act="bm-dl" data-v="pdf">Télécharger le PDF</button><button class="btn btn-outline" data-act="bm-dl" data-v="doc">Télécharger en Word</button></div></div><div id="bm-out"></div>`; };
-async function bmData() { const from = $('#bm-from').value || '2000-01-01', to = $('#bm-to').value || TODAY(), inP = d => d && d.slice(0, 10) >= from && d.slice(0, 10) <= to;
-  const evs = Q.col('events').filter(e => inP(e.date) || (e.endDate && inP(e.endDate))).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  const regs = Q.col('registrations'), certs = Q.col('certificates'), ms = Q.col('memberships');
-  const evRows = evs.map(e => ({ e, type: typeLabel(e.type), regs: regs.filter(r => r.eventId === e.id && r.status === 'confirmee').length, present: regs.filter(r => r.eventId === e.id && r.present).length, certs: certs.filter(c => c.eventId === e.id && !c.revoked).length }));
-  const byType = {}; evRows.forEach(r => { byType[r.type] = (byType[r.type] || 0) + 1; });
-  const newReq = ms.filter(m => inP(m.submittedAt)), validated = ms.filter(m => inP(m.validatedAt)), activeEnd = new Set(ms.filter(m => m.status === 'validee' && m.start && m.start <= to && m.end >= to).map(m => m.userId));
-  const byCat = {}; ms.filter(m => m.status === 'validee' && m.start && m.start <= to && m.end >= to).forEach(m => { const k = catName(m.categoryId); byCat[k] = (byCat[k] || 0) + 1; });
-  const byWil = {}; Q.col('members').filter(mb => activeEnd.has(mb.userId)).forEach(mb => { const k = mb.wilaya || mb.city || 'Non renseignée'; byWil[k] = (byWil[k] || 0) + 1; });
-  const comp = Q.col('companies').filter(c => inP(c.createdAt));
-  let icc = null; if (SERVER) { try { icc = (await srv('ascoCongress')).stats; } catch (e) { } }
-  return { from, to, evRows, byType, newReq: newReq.length, validated: validated.length, active: activeEnd.size, byCat, byWil, comp,
-    news: Q.col('news').filter(n => inP(n.date) && n.published !== false), docs: Q.col('documents').filter(d => inP(d.date)), pubs: Q.col('publications').filter(p => p.year && String(p.year) >= from.slice(0, 4) && String(p.year) <= to.slice(0, 4)), videos: Q.col('videos').filter(v => inP(v.date)), albums: Q.col('albums').filter(a => inP(a.date)),
-    nl: Q.col('newsletter').filter(n => inP(n.at)).length, nlTotal: Q.col('newsletter').length, msgs: Q.col('messages').filter(m => inP(m.at)), partners: Q.col('partners'), board: Q.col('board').slice().sort((a, b) => (a.order || 0) - (b.order || 0)), certsN: certs.filter(c => inP(c.issuedAt) && !c.revoked).length, icc,
-    intro: $('#bm-intro').value.trim(), facts: $('#bm-facts').value.trim(), persp: $('#bm-persp').value.trim(), sign: $('#bm-sign').value.trim() || 'Le Secrétaire Général' }; }
-function bmSaveTexts() { const s = { intro: ($('#bm-intro') || {}).value || '', facts: ($('#bm-facts') || {}).value || '', persp: ($('#bm-persp') || {}).value || '', sign: ($('#bm-sign') || {}).value || '' }; BM.from = ($('#bm-from') || {}).value || BM.from; BM.to = ($('#bm-to') || {}).value || ''; if (JSON.stringify(s) !== JSON.stringify(Q.settings().bilanMoral || {})) { DB.data.settings.bilanMoral = s; DB.save(); } }
-const kv = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
-function bmHtml(D) { const T = (h, rows) => `<table><tr>${h.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td${typeof c === 'number' ? ' class="r"' : ''}>${esc(String(c))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${h.length}">Aucun élément sur la période.</td></tr>`}</table>`;
-  const p = x => x ? x.split('\n').filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('') : '';
-  return `<p class="muted"><b>ASCo — Algerian Society of Cosmetology</b> · « Former, informer, transformer. »</p><h1>Bilan moral — rapport d’activité</h1><p class="muted">Période ${esc(periodLabel(D.from, D.to))}</p>
-   ${D.intro ? `<h2>Introduction</h2>${p(D.intro)}` : ''}
-   <h2>1. Vie de l’association</h2>${T(['Indicateur', 'Valeur'], [['Membres à jour de cotisation au ' + fmtDate(D.to), D.active], ['Nouvelles demandes d’adhésion', D.newReq], ['Adhésions validées', D.validated], ['Adhésions entreprises (dossiers reçus)', D.comp.length], ['Nouveaux abonnés à la newsletter', D.nl + ' (total ' + D.nlTotal + ')'], ['Messages reçus via le site', D.msgs.length]])}
-   ${Object.keys(D.byCat).length ? `<p><b>Membres par catégorie :</b> ${kv(D.byCat).map(([k, v]) => esc(k) + ' ' + v).join(' · ')}</p>` : ''}${Object.keys(D.byWil).length ? `<p><b>Principales wilayas :</b> ${kv(D.byWil).slice(0, 10).map(([k, v]) => esc(k) + ' ' + v).join(' · ')}</p>` : ''}
-   <h2>2. Activités scientifiques et de formation</h2><p>${D.evRows.length} activité(s) sur la période${Object.keys(D.byType).length ? ' : ' + kv(D.byType).map(([k, v]) => v + ' ' + esc(k.toLowerCase())).join(', ') : ''}. ${D.certsN} certificat(s) délivré(s).</p>
-   ${T(['Date', 'Activité', 'Type', 'Lieu', 'Inscrits', 'Présents', 'Certificats'], D.evRows.map(r => [fmtDate(r.e.date) + (r.e.endDate && r.e.endDate !== r.e.date ? ' – ' + fmtDate(r.e.endDate) : ''), L(r.e.title), r.type, r.e.online ? 'En ligne' : (r.e.place || ''), r.regs, r.present, r.certs]))}
-   ${D.icc ? `<h2>3. Congrès ICC 2027</h2>${T(['Indicateur', 'Valeur'], [['Inscrits', (D.icc.registrations || {}).total || 0], ['Inscriptions réglées', (D.icc.registrations || {}).paid || 0], ['Résumés reçus', (D.icc.abstracts || {}).total || 0], ['Demandes et contrats de sponsoring', (D.icc.sponsors || {}).total || 0]])}` : ''}
-   <h2>${D.icc ? 4 : 3}. Communication et diffusion scientifique</h2>${T(['Support', 'Nombre'], [['Actualités publiées', D.news.length], ['Documents mis en ligne', D.docs.length], ['Publications référencées', D.pubs.length], ['Vidéos', D.videos.length], ['Albums photos', D.albums.length]])}
-   ${D.news.length ? `<p><b>Actualités :</b> ${D.news.slice(0, 15).map(n => esc(L(n.title))).join(' · ')}</p>` : ''}
-   <h2>${D.icc ? 5 : 4}. Partenaires</h2><p>${D.partners.length ? D.partners.map(x => esc(x.name)).join(' · ') : 'Aucun partenaire enregistré.'}</p>
-   ${D.facts ? `<h2>Faits marquants</h2>${p(D.facts)}` : ''}${D.persp ? `<h2>Perspectives</h2>${p(D.persp)}` : ''}
-   <h2>Bureau</h2><p>${D.board.filter(b => b.group === 'bureau').map(b => esc(b.role + ' : ' + b.name)).join(' · ') || '—'}</p>
-   <br><p style="text-align:right">Fait à Alger, le ${esc(fmtDate(TODAY()))}<br><br><b>${esc(D.sign)}</b><br><br>____________________</p>`; }
-async function bmPDF(D) { const pm = await loadPdfMake(), V = '#4B2A6F';
-  const T = (h, rows, w) => ({ table: { headerRows: 1, widths: w || h.map(() => '*'), body: [h.map(x => ({ text: x, bold: true, color: '#fff', fillColor: V })), ...(rows.length ? rows.map(r => r.map(c => typeof c === 'number' ? { text: String(c), alignment: 'right' } : String(c))) : [[{ text: 'Aucun élément sur la période.', colSpan: h.length }, ...h.slice(1).map(() => '')]])] }, layout: { hLineColor: () => '#E2DCEB', vLineColor: () => '#E2DCEB' }, fontSize: 9, margin: [0, 4, 0, 10] });
-  const H = t => ({ text: t, fontSize: 13, bold: true, color: V, margin: [0, 10, 0, 4] }), P = x => x ? x.split('\n').filter(Boolean).map(l => ({ text: l, margin: [0, 0, 0, 4] })) : [];
-  let k = 0; const nH = t => H(++k + '. ' + t);
-  const content = [{ text: 'ASCo — Algerian Society of Cosmetology', color: V, bold: true }, { text: 'BILAN MORAL — RAPPORT D’ACTIVITÉ', fontSize: 19, bold: true, margin: [0, 6, 0, 0] }, { text: 'Période ' + periodLabel(D.from, D.to), color: '#645D7C', margin: [0, 2, 0, 10] },
-    ...(D.intro ? [H('Introduction'), ...P(D.intro)] : []),
-    nH('Vie de l’association'), T(['Indicateur', 'Valeur'], [['Membres à jour de cotisation au ' + fmtDate(D.to), D.active], ['Nouvelles demandes d’adhésion', D.newReq], ['Adhésions validées', D.validated], ['Adhésions entreprises (dossiers reçus)', D.comp.length], ['Nouveaux abonnés à la newsletter', D.nl + ' (total ' + D.nlTotal + ')'], ['Messages reçus via le site', D.msgs.length]], ['*', 110]),
-    ...(Object.keys(D.byCat).length ? [{ text: 'Membres par catégorie : ' + kv(D.byCat).map(([a, b]) => a + ' ' + b).join(' · '), fontSize: 9 }] : []), ...(Object.keys(D.byWil).length ? [{ text: 'Principales wilayas : ' + kv(D.byWil).slice(0, 10).map(([a, b]) => a + ' ' + b).join(' · '), fontSize: 9, margin: [0, 2, 0, 0] }] : []),
-    nH('Activités scientifiques et de formation'), { text: `${D.evRows.length} activité(s) sur la période${Object.keys(D.byType).length ? ' : ' + kv(D.byType).map(([a, b]) => b + ' ' + a.toLowerCase()).join(', ') : ''}. ${D.certsN} certificat(s) délivré(s).` },
-    T(['Date', 'Activité', 'Type', 'Lieu', 'Inscrits', 'Présents', 'Certif.'], D.evRows.map(r => [fmtDate(r.e.date), L(r.e.title), r.type, r.e.online ? 'En ligne' : (r.e.place || ''), r.regs, r.present, r.certs]), [58, '*', 60, 70, 38, 40, 34]),
-    ...(D.icc ? [nH('Congrès ICC 2027'), T(['Indicateur', 'Valeur'], [['Inscrits', (D.icc.registrations || {}).total || 0], ['Inscriptions réglées', (D.icc.registrations || {}).paid || 0], ['Résumés reçus', (D.icc.abstracts || {}).total || 0], ['Demandes et contrats de sponsoring', (D.icc.sponsors || {}).total || 0]], ['*', 110])] : []),
-    nH('Communication et diffusion scientifique'), T(['Support', 'Nombre'], [['Actualités publiées', D.news.length], ['Documents mis en ligne', D.docs.length], ['Publications référencées', D.pubs.length], ['Vidéos', D.videos.length], ['Albums photos', D.albums.length]], ['*', 110]),
-    ...(D.news.length ? [{ text: 'Actualités : ' + D.news.slice(0, 15).map(n => L(n.title)).join(' · '), fontSize: 9 }] : []),
-    nH('Partenaires'), { text: D.partners.map(x => x.name).join(' · ') || 'Aucun partenaire enregistré.' },
-    ...(D.facts ? [H('Faits marquants'), ...P(D.facts)] : []), ...(D.persp ? [H('Perspectives'), ...P(D.persp)] : []),
-    H('Bureau'), { text: D.board.filter(b => b.group === 'bureau').map(b => b.role + ' : ' + b.name).join(' · ') || '—' },
-    { text: `Fait à Alger, le ${fmtDate(TODAY())}\n\n${D.sign}\n\n\n____________________`, alignment: 'right', margin: [0, 26, 0, 0] }];
-  pm.createPdf({ pageSize: 'A4', pageMargins: [40, 40, 40, 44], defaultStyle: { fontSize: 10 }, footer: (cp, pc) => ({ text: `ASCo — Bilan moral ${periodLabel(D.from, D.to)} — page ${cp}/${pc}`, alignment: 'center', fontSize: 8, color: '#645D7C', margin: [0, 14, 0, 0] }), content }).download(`Bilan_moral_ASCo_${D.from}_${D.to}.pdf`); }
+/* =====================================================================
+   BILAN MORAL — constructeur de rapport d'activité (secrétaire général et super admin)
+   Page de garde, sommaire, activités de l'ASCo cochées depuis le site, participations extérieures,
+   productions (documents, publications, articles GRACE), autres activités, chiffres clés ; PDF et Word.
+   ===================================================================== */
+const BMK = { pres: 'Mot du Président', intro: 'Introduction', facts: 'Faits marquants', persp: 'Perspectives', concl: 'Conclusion' };
+function bmNew() { const y = new Date().getFullYear();
+  return { title: 'Rapport moral et bilan d’activités', subtitle: 'Exercice ' + y, from: y + '-01-01', to: y + '-12-31', presentedTo: 'Présenté à l’Assemblée générale et aux autorités de tutelle', place: 'Alger',
+    sign1Role: 'Le Secrétaire Général', sign1Name: '', sign2Role: 'Le Président', sign2Name: 'Pr Younes Zebbiche', stats: true, ev: {}, ext: [], prod: {}, prodExtra: [], other: [], texts: {} }; }
+let BMD = null;
+const bmLoad = () => { if (!BMD) BMD = JSON.parse(JSON.stringify(((Q.settings().bilanMoral || {}).draft) || bmNew())); ['ev', 'prod', 'texts'].forEach(k => BMD[k] = BMD[k] || {}); ['ext', 'prodExtra', 'other'].forEach(k => BMD[k] = BMD[k] || []); return BMD; };
+function bmSave(msg) { DB.data.settings.bilanMoral = { ...(Q.settings().bilanMoral || {}), draft: JSON.parse(JSON.stringify(BMD)) }; DB.save(); if (msg) toast(msg, 'ok'); }
+const bmIn = d => d && d.slice(0, 10) >= BMD.from && d.slice(0, 10) <= BMD.to;
+const bmEvents = () => Q.col('events').filter(e => bmIn(e.date) || bmIn(e.endDate)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+const bmEvPart = e => { const r = Q.col('registrations').filter(x => x.eventId === e.id); return +e.participants || r.filter(x => x.present).length || r.filter(x => x.status === 'confirmee').length || ''; };
+const bmEvPhotos = e => [e.cover, ...Q.col('albums').filter(a => a.eventId === e.id).flatMap(a => [a.cover, ...(a.photos || []).map(p => p.src)])].filter(x => x && typeof x === 'string');
+const bmEvText = e => [L(e.summary), L(e.description)].filter(Boolean).join('\n\n');
+const bmProdItems = () => [...Q.col('documents').filter(d => bmIn(d.date)).map(d => ({ key: 'doc:' + d.id, kind: DOC_CATS[d.category] || 'Document', title: L(d.title), date: d.date, text: L(d.description) })),
+  ...Q.col('publications').filter(p => p.year && String(p.year) >= BMD.from.slice(0, 4) && String(p.year) <= BMD.to.slice(0, 4)).map(p => ({ key: 'pub:' + p.id, kind: PUB_TYPES[p.type] || 'Publication', title: p.title, date: String(p.year), text: [p.authors, p.journal].filter(Boolean).join(' — ') })),
+  ...Q.col('articles').filter(a => a.year && String(a.year) >= BMD.from.slice(0, 4) && String(a.year) <= BMD.to.slice(0, 4)).map(a => ({ key: 'art:' + a.id, kind: 'Article GRACE', title: a.title, date: String(a.year), text: a.authors || '' }))];
+const bmTA = (path, v, ph = '', rows = 3) => `<textarea data-act-change="bm-set" data-p="${path}" rows="${rows}" placeholder="${esc(ph)}">${esc(v || '')}</textarea>`;
+const bmI = (path, v, ph = '', type = 'text', st = '') => `<input type="${type}" data-act-change="bm-set" data-p="${path}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph)}" style="${st}">`;
+const bmPhoto = (path, src, choices = []) => `<div class="bm-photo">${src ? `<img src="${esc(src)}" alt="">` : '<span class="xs muted">Aucune photo</span>'}<div class="flex" style="gap:4px;flex-wrap:wrap">${choices.slice(0, 8).map((c, i) => `<button type="button" class="bm-thumb${c === src ? ' on' : ''}" data-act="bm-pick" data-p="${path}" data-i="${i}" data-src-k="${esc(path)}"><img src="${esc(c)}" alt=""></button>`).join('')}<label class="btn btn-sm btn-ghost" style="cursor:pointer">Importer une photo<input type="file" accept="image/*" data-act-change="bm-photo" data-p="${path}" hidden></label>${src ? `<button type="button" class="btn btn-sm btn-ghost" data-act="bm-unphoto" data-p="${path}">Retirer</button>` : ''}</div></div>`;
+let BM_CHOICES = {};
+A.bilan = () => { const D = bmLoad(), evs = bmEvents(), prods = bmProdItems(); BM_CHOICES = {};
+  const sel = Object.values(D.ev).filter(x => x.on).length + D.ext.length + Object.values(D.prod).filter(x => x.on).length + D.prodExtra.length + D.other.length;
+  const evRow = e => { const c = D.ev[e.id] || {}, on = !!c.on, ch = bmEvPhotos(e); BM_CHOICES['ev.' + e.id + '.photo'] = ch;
+    return `<div class="bm-item${on ? ' on' : ''}"><label class="check" style="margin:0"><input type="checkbox" data-act-change="bm-toggle" data-k="ev" data-id="${e.id}" ${on ? 'checked' : ''}> <b>${esc(L(e.title))}</b> <span class="small muted">· ${esc(typeLabel(e.type))} · ${fmtDate(e.date)}${e.place ? ' · ' + esc(e.place) : ''}${e.online ? ' · en ligne' : ''}</span></label>
+      ${on ? `<div class="bm-fields"><div class="row2"><div class="field"><label>Titre dans le rapport</label>${bmI('ev.' + e.id + '.title', c.title ?? L(e.title))}</div><div class="field"><label>Nombre de participants</label>${bmI('ev.' + e.id + '.participants', c.participants ?? bmEvPart(e), '', 'number')}</div></div>
+        <div class="field"><label>Contenu (résumé de l’activité)</label>${bmTA('ev.' + e.id + '.text', c.text ?? bmEvText(e), 'Objectifs, programme, intervenants, retombées…', 4)}</div><div class="field"><label>Photo illustrative</label>${bmPhoto('ev.' + e.id + '.photo', c.photo === undefined ? ch[0] || '' : c.photo, ch)}</div></div>` : ''}</div>`; };
+  const manual = (k, it, i, fields) => `<div class="bm-item on"><div class="flex between"><b class="small">${esc(it.title || 'Nouvel élément')}</b><button type="button" class="btn btn-sm btn-ghost" data-act="bm-del" data-k="${k}" data-i="${i}">Supprimer</button></div><div class="bm-fields">
+      <div class="row3"><div class="field"><label>Titre</label>${bmI(`${k}.${i}.title`, it.title)}</div><div class="field"><label>Date</label>${bmI(`${k}.${i}.date`, it.date, '', 'date')}</div>${fields.includes('participants') ? `<div class="field"><label>Participants</label>${bmI(`${k}.${i}.participants`, it.participants, '', 'number')}</div>` : fields.includes('kind') ? `<div class="field"><label>Nature</label>${bmI(`${k}.${i}.kind`, it.kind, 'Guide, recommandation, rapport…')}</div>` : ''}</div>
+      ${fields.includes('place') ? `<div class="row3"><div class="field"><label>Lieu</label>${bmI(`${k}.${i}.place`, it.place)}</div><div class="field"><label>Organisateur</label>${bmI(`${k}.${i}.organizer`, it.organizer)}</div><div class="field"><label>Représentants de l’ASCo</label>${bmI(`${k}.${i}.reps`, it.reps, 'Pr …, Dr …')}</div></div>` : ''}
+      <div class="field"><label>Contenu</label>${bmTA(`${k}.${i}.text`, it.text, 'Description, contribution de l’ASCo, résultats…', 3)}</div><div class="field"><label>Photo illustrative</label>${bmPhoto(`${k}.${i}.photo`, it.photo)}</div></div></div>`;
+  return adminHead('Bilan moral — rapport d’activités', 'Cochez les activités du site à inclure, complétez, ajoutez ce qui n’est pas sur le site, puis générez un rapport avec page de garde et sommaire (PDF ou Word).',
+    `<button class="btn btn-sm btn-outline" data-act="bm-save">Enregistrer le brouillon</button><button class="btn btn-sm btn-ghost" data-act="bm-reset">Nouveau rapport</button>`) +
+  `<div class="panel"><h3>1. Page de garde et période</h3><div class="row2"><div class="field"><label>Titre du rapport</label>${bmI('title', D.title)}</div><div class="field"><label>Sous-titre</label>${bmI('subtitle', D.subtitle, 'Exercice 2026')}</div></div>
+    <div class="row3"><div class="field"><label>Du</label>${bmI('from', D.from, '', 'date')}</div><div class="field"><label>Au</label>${bmI('to', D.to, '', 'date')}</div><div class="field"><label>Lieu</label>${bmI('place', D.place)}</div></div>
+    <div class="field"><label>Destinataires (mention de la page de garde)</label>${bmI('presentedTo', D.presentedTo)}</div>
+    <div class="row2"><div class="field"><label>Signataire 1 (fonction · nom)</label><div class="flex" style="gap:6px">${bmI('sign1Role', D.sign1Role, '', 'text', 'flex:1')}${bmI('sign1Name', D.sign1Name, 'Nom', 'text', 'flex:1')}</div></div><div class="field"><label>Signataire 2 (fonction · nom)</label><div class="flex" style="gap:6px">${bmI('sign2Role', D.sign2Role, '', 'text', 'flex:1')}${bmI('sign2Name', D.sign2Name, 'Nom', 'text', 'flex:1')}</div></div></div>
+    <label class="check"><input type="checkbox" data-act-change="bm-set" data-p="stats" ${D.stats ? 'checked' : ''}> Inclure « L’association en chiffres » (membres, adhésions, communication, congrès), calculé automatiquement</label></div>
+  <div class="panel"><div class="flex between"><h3>2. Activités organisées par l’ASCo <span class="small muted">(${evs.length} sur le site pour la période)</span></h3><div class="flex" style="gap:6px"><button class="btn btn-sm btn-ghost" data-act="bm-all" data-v="1">Tout cocher</button><button class="btn btn-sm btn-ghost" data-act="bm-all" data-v="0">Tout décocher</button></div></div>
+    <p class="small muted">Congrès, formations, webinaires, ateliers, journées… Le contenu, la photo et le nombre de participants sont repris du site et restent modifiables.</p>${evs.map(evRow).join('') || '<div class="empty">Aucun événement du site sur cette période : changez les dates ci-dessus.</div>'}
+    ${D.other.length ? '' : ''}</div>
+  <div class="panel"><div class="flex between"><h3>3. Participation à d’autres événements</h3><button class="btn btn-sm btn-outline" data-act="bm-add" data-k="ext">+ Ajouter une participation</button></div><p class="small muted">Congrès, salons, réunions institutionnelles où l’ASCo a été représentée.</p>${D.ext.map((it, i) => manual('ext', it, i, ['place'])).join('') || '<p class="small muted">Aucune participation ajoutée.</p>'}</div>
+  <div class="panel"><div class="flex between"><h3>4. Productions : guides, recommandations, documents, publications</h3><button class="btn btn-sm btn-outline" data-act="bm-add" data-k="prodExtra">+ Ajouter une production</button></div>
+    ${prods.length ? prods.map(pd => { const c = D.prod[pd.key] || {}; return `<div class="bm-item${c.on ? ' on' : ''}"><label class="check" style="margin:0"><input type="checkbox" data-act-change="bm-toggle" data-k="prod" data-id="${esc(pd.key)}" ${c.on ? 'checked' : ''}> <b>${esc(pd.title)}</b> <span class="small muted">· ${esc(pd.kind)} · ${esc(pd.date || '')}</span></label>${c.on ? `<div class="bm-fields"><div class="field"><label>Description</label>${bmTA('prod.' + pd.key + '.text', c.text ?? pd.text, '', 2)}</div></div>` : ''}</div>`; }).join('') : '<p class="small muted">Aucun document, publication ou article du site sur la période.</p>'}
+    ${D.prodExtra.map((it, i) => manual('prodExtra', it, i, ['kind'])).join('')}</div>
+  <div class="panel"><div class="flex between"><h3>5. Autres activités</h3><button class="btn btn-sm btn-outline" data-act="bm-add" data-k="other">+ Ajouter une activité</button></div><p class="small muted">Actions de sensibilisation, partenariats signés, missions, réunions du bureau, actions caritatives…</p>${D.other.map((it, i) => manual('other', it, i, ['participants'])).join('') || '<p class="small muted">Aucune activité ajoutée.</p>'}</div>
+  <div class="panel"><h3>6. Textes du rapport</h3>${Object.entries(BMK).map(([k, l]) => `<div class="field"><label>${l}</label>${bmTA('texts.' + k, D.texts[k], '', k === 'pres' || k === 'intro' ? 4 : 3)}</div>`).join('')}</div>
+  <div class="panel" style="border-color:#C9B8E0"><h3>7. Générer le rapport</h3><p class="small muted">${sel} élément(s) sélectionné(s). Ordre du rapport : page de garde, sommaire, mot du président, introduction, l’association en chiffres, activités organisées (par type puis par date), participations, productions, autres activités, faits marquants, perspectives, conclusion, signatures.</p>
+    <div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-act="bm-gen" data-v="pdf">Télécharger le PDF</button><button class="btn btn-outline" data-act="bm-gen" data-v="doc">Télécharger en Word</button></div></div>`; };
+function bmSetPath(path, val) { const parts = path.split('.'); let o = BMD; for (let i = 0; i < parts.length - 1; i++) { const k = /^\d+$/.test(parts[i]) ? +parts[i] : parts[i]; if (o[k] == null) o[k] = {}; o = o[k]; } o[parts[parts.length - 1]] = val; }
+function bmGetPath(path) { return path.split('.').reduce((o, k) => o == null ? o : o[/^\d+$/.test(k) ? +k : k], BMD); }
+
+/* ---------- Assemblage du contenu ---------- */
+async function bmToData64(src) { if (!src) return ''; if (/^data:image\/(png|jpe?g)/.test(src)) return src; try { const b = await (await fetch(src)).blob(); if (!/^image\/(png|jpe?g)/.test(b.type)) { const bm = await createImageBitmap(b), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return c.toDataURL('image/jpeg', .85); } return await readFile(b); } catch (e) { return ''; } }
+async function bmBuild() { const D = bmLoad(), sections = [], order = ['congres', 'journee', 'conference', 'formation', 'workshop', 'webinar', 'table_ronde'];
+  const evs = bmEvents().filter(e => (D.ev[e.id] || {}).on).sort((a, b) => (order.indexOf(a.type) - order.indexOf(b.type)) || (a.date || '').localeCompare(b.date || ''));
+  const item = async (title, meta, text, photo, part) => ({ title, meta, text: text || '', part: part || '', img: await bmToData64(photo) });
+  const txt = k => (D.texts[k] || '').trim();
+  if (txt('pres')) sections.push({ h: BMK.pres, paras: txt('pres') }); if (txt('intro')) sections.push({ h: BMK.intro, paras: txt('intro') });
+  if (D.stats) sections.push({ h: 'L’association en chiffres', stats: bmStats(D.from, D.to) });
+  if (evs.length) { const groups = []; for (const e of evs) { const c = D.ev[e.id], g = typeLabel(e.type); let G = groups.find(x => x.h === g); if (!G) groups.push(G = { h: g, items: [] });
+      G.items.push(await item(c.title ?? L(e.title), [fmtDate(e.date) + (e.endDate && e.endDate !== e.date ? ' – ' + fmtDate(e.endDate) : ''), e.online ? 'En ligne' : e.place].filter(Boolean).join(' · '), c.text ?? bmEvText(e), c.photo === undefined ? bmEvPhotos(e)[0] : c.photo, c.participants ?? bmEvPart(e))); }
+    sections.push({ h: 'Activités organisées par l’ASCo', intro: `${evs.length} activité(s) organisée(s) sur la période : ` + groups.map(g => g.items.length + ' ' + g.h.toLowerCase()).join(', ') + '.', groups }); }
+  const ext = D.ext.filter(x => x.title).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  if (ext.length) sections.push({ h: 'Participation à d’autres événements', items: await Promise.all(ext.map(x => item(x.title, [x.date && fmtDate(x.date), x.place, x.organizer && 'Organisé par ' + x.organizer, x.reps && 'Représentants : ' + x.reps].filter(Boolean).join(' · '), x.text, x.photo, x.participants))) });
+  const prods = bmProdItems().filter(p => (D.prod[p.key] || {}).on).map(p => ({ title: p.title, meta: [p.kind, p.date].filter(Boolean).join(' · '), text: (D.prod[p.key] || {}).text ?? p.text })), pex = D.prodExtra.filter(x => x.title);
+  if (prods.length || pex.length) sections.push({ h: 'Productions de l’association', items: [...prods.map(p => ({ ...p, img: '' })), ...await Promise.all(pex.map(x => item(x.title, [x.kind, x.date && fmtDate(x.date)].filter(Boolean).join(' · '), x.text, x.photo)))] });
+  const oth = D.other.filter(x => x.title).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  if (oth.length) sections.push({ h: 'Autres activités', items: await Promise.all(oth.map(x => item(x.title, x.date ? fmtDate(x.date) : '', x.text, x.photo, x.participants))) });
+  ['facts', 'persp', 'concl'].forEach(k => { if (txt(k)) sections.push({ h: BMK[k], paras: txt(k) }); });
+  return { D, sections }; }
+function bmStats(from, to) { const inP = d => d && d.slice(0, 10) >= from && d.slice(0, 10) <= to, ms = Q.col('memberships');
+  const active = new Set(ms.filter(m => m.status === 'validee' && m.start && m.start <= to && m.end >= to).map(m => m.userId)).size;
+  const rows = [['Membres à jour de cotisation au ' + fmtDate(to), active], ['Nouvelles demandes d’adhésion', ms.filter(m => inP(m.submittedAt)).length], ['Adhésions validées', ms.filter(m => inP(m.validatedAt)).length], ['Adhésions entreprises', Q.col('companies').filter(c => inP(c.createdAt)).length],
+    ['Activités organisées (site)', Q.col('events').filter(e => inP(e.date)).length], ['Certificats délivrés', Q.col('certificates').filter(c => inP(c.issuedAt) && !c.revoked).length], ['Actualités publiées', Q.col('news').filter(n => inP(n.date) && n.published !== false).length], ['Documents mis en ligne', Q.col('documents').filter(d => inP(d.date)).length], ['Abonnés à la newsletter', Q.col('newsletter').length]];
+  return rows; }
+
+/* ---------- PDF (pdfmake) ---------- */
+async function bmGenPDF() { const { D, sections } = await bmBuild(), pm = await loadPdfMake(), V = '#4B2A6F', logo = await bmToData64(LOGO_C);
+  const roman = n => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'][n] || String(n + 1);
+  const paras = t => String(t || '').split(/\n+/).filter(Boolean).map(x => ({ text: x, margin: [0, 0, 0, 6], alignment: 'justify', lineHeight: 1.25 }));
+  const itemBlock = (it, n) => ({ stack: [{ text: (n ? n + ' ' : '') + it.title, style: 'h3', tocItem: !!n, tocMargin: [18, 0, 0, 0], tocStyle: { fontSize: 9.5 } }, it.meta || it.part ? { text: [it.meta || '', it.part ? (it.meta ? '  ·  ' : '') + it.part + ' participant(s)' : ''].join(''), color: '#8F267A', fontSize: 9, margin: [0, 0, 0, 6] } : '',
+      it.img ? { columns: [{ image: it.img, fit: [210, 150], width: 215 }, { stack: paras(it.text), width: '*' }], columnGap: 14 } : { stack: paras(it.text) }], margin: [0, 4, 0, 14], unbreakable: !!it.img && String(it.text).length < 900 });
+  const content = [
+    { canvas: [{ type: 'rect', x: -40, y: -40, w: 595, h: 300, color: '#2B0F3F' }, { type: 'rect', x: -40, y: 260, w: 595, h: 6, color: '#D9A65B' }], absolutePosition: { x: 40, y: 40 } },
+    ...(logo ? [{ image: logo, width: 150, absolutePosition: { x: 222, y: 70 } }] : []),
+    { text: 'SOCIÉTÉ ALGÉRIENNE DE COSMÉTOLOGIE', color: '#E7CCE2', fontSize: 11, bold: true, alignment: 'center', characterSpacing: 2, absolutePosition: { x: 40, y: 175 } },
+    { text: 'Algerian Society of Cosmetology — ASCo', color: '#fff', fontSize: 10, alignment: 'center', absolutePosition: { x: 40, y: 195 } },
+    { text: '« Former, informer, transformer. »', color: '#D9A65B', italics: true, fontSize: 10, alignment: 'center', absolutePosition: { x: 40, y: 215 } },
+    { text: D.title, fontSize: 28, bold: true, color: V, alignment: 'center', margin: [0, 290, 0, 8] }, { text: D.subtitle || '', fontSize: 16, color: '#8F267A', alignment: 'center' },
+    { text: 'Période ' + periodLabel(D.from, D.to), fontSize: 12, alignment: 'center', color: '#645D7C', margin: [0, 18, 0, 0] },
+    { text: D.presentedTo || '', fontSize: 11, alignment: 'center', margin: [40, 70, 40, 0] },
+    { text: `${D.place || 'Alger'}, ${new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`, alignment: 'center', margin: [0, 80, 0, 0], color: '#645D7C', pageBreak: 'after' },
+    { toc: { title: { text: 'SOMMAIRE', style: 'h1' }, numberStyle: { bold: true } }, pageBreak: 'after' } ];
+  sections.forEach((s, i) => { content.push({ text: roman(i) + '. ' + s.h.toUpperCase(), style: 'h1', tocItem: true, tocStyle: { bold: true }, pageBreak: i ? 'before' : undefined });
+    if (s.paras) content.push(...paras(s.paras));
+    if (s.stats) content.push({ table: { widths: ['*', 90], body: [[{ text: 'Indicateur', bold: true, color: '#fff', fillColor: V }, { text: 'Valeur', bold: true, color: '#fff', fillColor: V, alignment: 'right' }], ...s.stats.map(r => [r[0], { text: String(r[1]), alignment: 'right', bold: true }])] }, layout: { hLineColor: () => '#E2DCEB', vLineColor: () => '#E2DCEB', fillColor: r => r > 0 && r % 2 === 0 ? '#F6F4FA' : null } });
+    if (s.intro) content.push({ text: s.intro, italics: true, color: '#645D7C', margin: [0, 0, 0, 10] });
+    if (s.groups) s.groups.forEach((g, gi) => { content.push({ text: (i + 1) + '.' + (gi + 1) + ' ' + g.h + (g.items.length > 1 ? 's' : ''), style: 'h2', tocItem: true, tocMargin: [10, 0, 0, 0] }); g.items.forEach((it, k) => content.push(itemBlock(it, (i + 1) + '.' + (gi + 1) + '.' + (k + 1)))); });
+    if (s.items) s.items.forEach((it, k) => content.push(itemBlock(it, (i + 1) + '.' + (k + 1)))); });
+  content.push({ columns: [D.sign1Role && { stack: [{ text: D.sign1Role, bold: true }, { text: D.sign1Name || '', margin: [0, 2, 0, 40] }, { text: '____________________' }], alignment: 'center' }, D.sign2Role && { stack: [{ text: D.sign2Role, bold: true }, { text: D.sign2Name || '', margin: [0, 2, 0, 40] }, { text: '____________________' }], alignment: 'center' }].filter(Boolean), margin: [0, 40, 0, 0], unbreakable: true },
+    { text: `Fait à ${D.place || 'Alger'}, le ${fmtDate(TODAY())}`, alignment: 'center', margin: [0, 20, 0, 0], color: '#645D7C' });
+  pm.createPdf({ pageSize: 'A4', pageMargins: [50, 56, 50, 50], info: { title: D.title + ' — ASCo', author: 'ASCo' }, defaultStyle: { fontSize: 10.5, color: '#241B33' },
+    styles: { h1: { fontSize: 16, bold: true, color: V, margin: [0, 0, 0, 12] }, h2: { fontSize: 13, bold: true, color: '#8F267A', margin: [0, 10, 0, 8] }, h3: { fontSize: 11.5, bold: true, color: '#32184E', margin: [0, 0, 0, 2] } },
+    header: cp => cp > 1 ? { columns: [{ text: 'ASCo — ' + D.title, fontSize: 8, color: '#8F267A' }, { text: D.subtitle || '', fontSize: 8, color: '#8F267A', alignment: 'right' }], margin: [50, 24, 50, 0] } : null,
+    footer: (cp, pc) => cp > 1 ? { text: `${cp} / ${pc}`, alignment: 'center', fontSize: 8, color: '#645D7C', margin: [0, 18, 0, 0] } : null, content }).download(`Rapport_moral_ASCo_${D.from}_${D.to}.pdf`); }
+
+/* ---------- Word (MHTML .doc : images intégrées, ouvrable et modifiable dans Word) ---------- */
+async function bmGenDOC() { const { D, sections } = await bmBuild(), imgs = []; const logo = await bmToData64(LOGO_C);
+  const addImg = d => { if (!d) return ''; const m = d.match(/^data:(image\/[a-z]+);base64,(.*)$/); if (!m) return ''; const name = 'img' + (imgs.length + 1) + (m[1] === 'image/png' ? '.png' : '.jpg'); imgs.push({ name, type: m[1], b64: m[2] }); return name; };
+  const roman = n => ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][n] || String(n + 1);
+  const P = t => String(t || '').split(/\n+/).filter(Boolean).map(x => `<p class=MsoNormal style='text-align:justify'>${esc(x)}</p>`).join('');
+  const it = (x, n) => { const f = addImg(x.img); return `<h3>${esc(n + ' ' + x.title)}</h3>${x.meta || x.part ? `<p class=meta>${esc(x.meta || '')}${x.part ? (x.meta ? ' · ' : '') + esc(x.part) + ' participant(s)' : ''}</p>` : ''}${f ? `<p class=MsoNormal><img width=300 src="${f}"></p>` : ''}${P(x.text)}`; };
+  const toc = []; let body = '';
+  sections.forEach((s, i) => { const h = roman(i) + '. ' + s.h.toUpperCase(); toc.push(`<p class=toc1>${esc(h)}</p>`); body += `<br clear=all style='page-break-before:always'><h1>${esc(h)}</h1>`;
+    if (s.paras) body += P(s.paras); if (s.stats) body += `<table class=t><tr><th>Indicateur</th><th>Valeur</th></tr>${s.stats.map(r => `<tr><td>${esc(r[0])}</td><td align=right><b>${esc(String(r[1]))}</b></td></tr>`).join('')}</table>`;
+    if (s.intro) body += `<p class=meta>${esc(s.intro)}</p>`;
+    if (s.groups) s.groups.forEach((g, gi) => { const n = (i + 1) + '.' + (gi + 1); toc.push(`<p class=toc2>${esc(n + ' ' + g.h + (g.items.length > 1 ? 's' : ''))}</p>`); body += `<h2>${esc(n + ' ' + g.h + (g.items.length > 1 ? 's' : ''))}</h2>` + g.items.map((x, k) => { toc.push(`<p class=toc3>${esc(n + '.' + (k + 1) + ' ' + x.title)}</p>`); return it(x, n + '.' + (k + 1)); }).join(''); });
+    if (s.items) body += s.items.map((x, k) => { toc.push(`<p class=toc3>${esc((i + 1) + '.' + (k + 1) + ' ' + x.title)}</p>`); return it(x, (i + 1) + '.' + (k + 1)); }).join(''); });
+  const lg = addImg(logo);
+  const html = `<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta http-equiv=Content-Type content="text/html; charset=utf-8"><title>${esc(D.title)}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>@page Section1{size:595.3pt 841.9pt;margin:56pt 50pt 50pt 50pt}div.Section1{page:Section1}body,p.MsoNormal{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#241B33}
+h1{font-size:17pt;color:#4B2A6F;margin:0 0 12pt}h2{font-size:13pt;color:#8F267A;margin:14pt 0 8pt}h3{font-size:12pt;color:#32184E;margin:12pt 0 2pt}.meta{color:#8F267A;font-size:9.5pt;margin:0 0 6pt}.toc1{font-weight:bold;margin:6pt 0 2pt}.toc2{margin:2pt 0 2pt 18pt}.toc3{margin:1pt 0 1pt 36pt;font-size:10pt;color:#4B4260}
+table.t{border-collapse:collapse;width:100%}table.t th{background:#4B2A6F;color:#fff;padding:4pt;text-align:left}table.t td{border:1px solid #D6CFE4;padding:4pt}.cover{text-align:center}</style></head><body><div class=Section1>
+<div class=cover><p style='background:#2B0F3F;padding:24pt;text-align:center'>${lg ? `<img width=200 src="${lg}">` : ''}</p><p style='color:#8F267A;font-weight:bold;letter-spacing:2pt;text-align:center'>SOCIÉTÉ ALGÉRIENNE DE COSMÉTOLOGIE — ASCo</p><p style='color:#D9A65B;font-style:italic;text-align:center'>« Former, informer, transformer. »</p>
+<p style='text-align:center;margin-top:60pt;font-size:28pt;font-weight:bold;color:#4B2A6F'>${esc(D.title)}</p><p style='text-align:center;font-size:16pt;color:#8F267A'>${esc(D.subtitle || '')}</p><p style='text-align:center;color:#645D7C'>Période ${esc(periodLabel(D.from, D.to))}</p>
+<p style='text-align:center;margin-top:60pt'>${esc(D.presentedTo || '')}</p><p style='text-align:center;margin-top:60pt;color:#645D7C'>${esc(D.place || 'Alger')}, ${esc(new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }))}</p></div>
+<br clear=all style='page-break-before:always'><h1>SOMMAIRE</h1>${toc.join('')}${body}
+<table style='width:100%;margin-top:40pt'><tr>${[[D.sign1Role, D.sign1Name], [D.sign2Role, D.sign2Name]].filter(x => x[0]).map(x => `<td align=center><b>${esc(x[0])}</b><br>${esc(x[1] || '')}<br><br><br>____________________</td>`).join('')}</tr></table><p style='text-align:center;color:#645D7C'>Fait à ${esc(D.place || 'Alger')}, le ${esc(fmtDate(TODAY()))}</p></div></body></html>`;
+  const B = '----=_ASCo_' + Date.now(), wrap = s => s.replace(/.{1,76}/g, '$&\r\n');
+  const mht = `MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary="${B}"; type="text/html"\r\n\r\n--${B}\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/rapport.htm\r\n\r\n${wrap(btoa(unescape(encodeURIComponent(html))))}\r\n` +
+    imgs.map(i => `--${B}\r\nContent-Type: ${i.type}\r\nContent-Transfer-Encoding: base64\r\nContent-Location: file:///C:/${i.name}\r\n\r\n${wrap(i.b64)}\r\n`).join('') + `--${B}--\r\n`;
+  download(`Rapport_moral_ASCo_${D.from}_${D.to}.doc`, mht, 'application/msword'); }
 
 
 /* =====================================================================
