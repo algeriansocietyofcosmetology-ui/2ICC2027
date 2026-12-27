@@ -118,3 +118,10 @@ Le brouillon est enregistré dans la base et repris à la prochaine connexion.
 - **Création de compte** : tous les champs sont obligatoires (titre, prénom, nom, e-mail, téléphone, WhatsApp oui/non, wilaya, profession, établissement, mot de passe).
 - **Noms** : prénoms et noms enregistrés et affichés avec une majuscule en début de mot (Amina Ben-Ali), y compris dans le congrès.
 - **Signatures** : certificats signés par le Président (même signataire que les attestations du congrès, modifiable dans Paramètres avec une signature scannée facultative) et par le formateur (nom, qualité et signature scannée dans la fiche de la formation).
+
+## Mise à jour : slogan, ajout manuel, globe, traduction automatique
+- Slogan officiel partout : « Informer, former pour transformer » (l'ancien texte est corrigé automatiquement en base à la première connexion du super admin).
+- Admin → Inscriptions → **+ Ajouter un participant** : inscrire à une formation toute personne ayant un compte (membre à jour, demandeur d'adhésion, compte simple), avec recherche, tarif membre calculé, statut de paiement et notification.
+- Globe de la page d'accueil : carte du monde en fins pointillés, Alger en doré.
+- **Traduction automatique** : dans tous les champs FR / EN / AR de l'admin, le texte français est traduit automatiquement vers l'anglais et l'arabe quand ces champs sont vides ; le bouton « Traduire depuis le français » retraduit à la demande. Les traductions restent modifiables et une correction manuelle n'est jamais écrasée automatiquement.
+  Service utilisé : MyMemory (gratuit, sans configuration, quota limité). Pour une meilleure qualité, ajoutez dans Vercel `DEEPL_API_KEY` (DeepL, offre gratuite possible) ou `GOOGLE_TRANSLATE_KEY`. `TRANSLATE_EMAIL` (facultatif) augmente le quota MyMemory.
