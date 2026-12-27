@@ -106,6 +106,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* admin shell */
 .admin{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:980px){.admin{grid-template-columns:1fr}}
+.abar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 70px);z-index:5}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.mtile{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .1s}.mtile:hover{border-color:var(--royal,#4B2A6F);transform:translateY(-1px)}
+.mtile .mic{font-size:24px}.mtile b{font-size:15px}.mbadge{align-self:flex-start;margin-top:4px;background:var(--crit);color:#fff;border-radius:99px;font-size:11px;padding:1px 8px;font-weight:600}
+@media (max-width:980px){.admin .rail button{display:none}.admin .rail .who{display:block}.abar{top:0}.abar .crumb{display:none}}
 .rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);display:flex;flex-direction:column;gap:2px}
 @media (max-width:980px){.rail{position:static;flex-direction:row;overflow-x:auto;max-width:100%}}
 .rail button{border:0;background:none;text-align:left;padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:500;display:flex;gap:8px;align-items:center;white-space:nowrap}
@@ -461,6 +466,10 @@ if(LIVE){
   api.sponSet=async d=>{ d=Object.assign({},d); delete d.sponsors; const v=Object.assign(clone(d),{at:new Date().toISOString()}); ls.set("sponsoring",v); return v; };
   api.sponPut=async r=>{ const m=ls.get("sponreq")||{}; const v=clone(r); if(!v.num){ const n=(ls.get("sponseq")||0)+1; ls.set("sponseq",n); v.num="SP-"+String(n).padStart(3,"0"); } v.at=new Date().toISOString(); m[v.id]=v; ls.set("sponreq",m); return v; };
   api.sponDel=async id=>{ const m=ls.get("sponreq")||{}; delete m[id]; ls.set("sponreq",m); return true; };
+  api.prosAll=async()=>Object.values(ls.get("prospects")||{});
+  api.prosPut=async r=>{ const m=ls.get("prospects")||{}; const v=clone(r); if(!v.num){ const n=(ls.get("prosseq")||0)+1; ls.set("prosseq",n); v.num="PR-"+String(n).padStart(3,"0"); } v.at=new Date().toISOString(); m[v.id]=v; ls.set("prospects",m); return v; };
+  api.prosBulk=async L=>{ const out=[]; for(const r of L) out.push(await api.prosPut(r)); return out; };
+  api.prosDel=async id=>{ const m=ls.get("prospects")||{}; delete m[id]; ls.set("prospects",m); return true; };
   api.sponCatalog=async()=>{ const d=ls.get("sponsoring")||{}, c=P.spCat(d.catalog), cg=ls.get("congress")||P.defaultCongress(); return {catalog:{periods:c.periods,options:c.options,tiers:c.tiers},current:(P.spPeriodOf(c)||{}).id,open:d.publicOpen!==false,congress:{name:cg.name,short:cg.short,days:(cg.days||[]).map(x=>x.date),city:cg.city||"Alger"}}; };
   api.sponRequest=async x=>{ const d=ls.get("sponsoring")||{}, c=P.spCat(d.catalog), r=P.cleanSponsorRequest(x,c), pe=P.spPeriodOf(c)||{}, q=P.spQuote(c,r.sel,pe.id); const v=await api.sponPut(Object.assign(r,{id:"SP"+Date.now().toString(36),status:"Reçue",date:new Date().toISOString().slice(0,10),period:pe.id,total:q.total,source:"en ligne"})); return {num:v.num,total:q.total,period:pe.label,mailSent:false}; };
   api.attNotes=async()=>ls.get("attnote")||{};
@@ -489,7 +498,7 @@ if(LIVE){
 }
 
 /* ======================= État ======================= */
-const S={ mode:"public", pub:null, token:null, actor:"", data:null, tab:"builder", day:null, pubView:"grille", pubDay:null, q:"", pubRoom:"", pubTheme:"",
+const S={ mode:"public", pub:null, token:null, actor:"", data:null, tab:"home", day:null, pubView:"grille", pubDay:null, q:"", pubRoom:"", pubTheme:"",
   filt:{status:"",type:"",room:"",theme:"",q:""}, issuesOpen:false, sel:new Set() };
 try{ const t=JSON.parse(sessionStorage.getItem("asco_sso_prog")||"null"); if(t&&t.token){ ss.set("fapprog_auth",t); sessionStorage.removeItem("asco_sso_prog"); } }catch(e){}
 const saved=ss.get("fapprog_auth"); if(saved){ S.token=saved.token; S.actor=saved.name; }
@@ -1019,7 +1028,7 @@ function placeNow(){
 setInterval(()=>{ if(isCongressNow()) { if(S.mode==="public"&&!$(".scrim")&&!(document.activeElement&&document.activeElement.id==="pq")) render(); else placeNow(); } },30000);
 
 /* ======================= Administration ======================= */
-const TABS=[["dash","Tableau de bord"],["builder","Constructeur"],["regs","Inscriptions"],["sessions","Sessions"],["people","Intervenants"],["symposia","Symposiums"],["sponsors","Sponsors"],["peval","Évaluation posters"],["attest","Attestations"],["comite","Comité d'organisation"],["proposals","Sessions proposées"],["apercu","Aperçu & PDF"],["audit","Journal"],["config","Configuration"]];
+const TABS=[["home","Menu principal"],["dash","Tableau de bord"],["builder","Constructeur"],["regs","Inscriptions"],["sessions","Sessions"],["people","Intervenants"],["symposia","Symposiums"],["sponsors","Sponsors"],["peval","Évaluation posters"],["attest","Attestations"],["comite","Comité d'organisation"],["proposals","Sessions proposées"],["apercu","Aperçu & PDF"],["audit","Journal"],["config","Configuration"]];
 function viewLogin(){
   return `<div class="wrap" style="max-width:460px"><div class="card head stack" style="text-align:center"><span class="mark" style="width:150px;height:70px;display:block;margin:0 auto 4px"></span><span class="eyebrow">Espace d'administration</span><h1 class="h1">Programme scientifique</h1>
     <p class="muted" style="margin:0">Accès réservé au comité d'organisation.</p>
@@ -1028,12 +1037,27 @@ function viewLogin(){
     <div><label class="lbl" for="lg-pw">Mot de passe</label><input class="in" id="lg-pw" type="password" autocomplete="current-password"></div>
     <div id="lg-err"></div><div class="row"><button class="btn" data-act="login">Se connecter</button></div></div></div>`;
 }
-const APP_VERSION="ICC27 · 1.4";
+const APP_VERSION="ICC27 · 1.5";
+const MENU=[["Programme scientifique",[["builder","🗓️","Constructeur","Grille des sessions par jour et par salle, conflits."],["sessions","📋","Sessions","Liste, statuts, modérateurs, import des résumés."],["proposals","📥","Sessions proposées","Propositions reçues en ligne."],["apercu","📄","Aperçu & PDF","Programme public et PDF à diffuser."]]],
+  ["Participants",[["regs","🎟️","Inscriptions","Inscrits, paiements, badges, accueil, e-mails."],["people","🧑‍🏫","Intervenants","Annuaire et logistique : visa, billet, transfert, hôtel."],["peval","⭐","Évaluation posters","Jury et notes des posters."],["attest","🏅","Attestations","Attestations de participation et d'intervention."],["comite","👥","Comité d'organisation","Membres du comité et accès."]]],
+  ["Partenaires",[["sponsors","🤝","Sponsors","Prospection, agenda des contacts, statistiques, contrats et devis."],["symposia","🎤","Symposiums","Symposiums sponsorisés."]]],
+  ["Pilotage",[["dash","📊","Tableau de bord","Chiffres clés du congrès."],["audit","🧾","Journal","Historique des modifications."],["config","⚙️","Configuration","Congrès, salles, horaires, QR code."]]]];
+function tabLabel(k){ return (TABS.find(t=>t[0]===k)||[k,k])[1]; }
+function goTab(v,noPush){ if(!TABS.some(t=>t[0]===v)) v="home"; S.tab=v; if(!noPush){ try{ history.pushState({tab:v},"","#admin/"+v); }catch(e){} } (async()=>{ if(v==="apercu"){ S.pdfErr=""; try{ await loadPublic(); }catch(err){} try{ S.pdfMeta=await api.pdfInfo(); }catch(err){ S.pdfErr=pdfErrMsg(err.message); } } render(); window.scrollTo(0,0); })(); }
+function aHome(){ const nc=ISSUES.filter(i=>i.level==="critique").length, np=newProps(), due=(S.pr&&S.pr.ok)?S.pr.list.filter(prDue).length:0;
+  const badge=k=>k==="builder"&&nc?`<span class="mbadge">${nc} conflit(s)</span>`:k==="proposals"&&np?`<span class="mbadge" style="background:var(--royal)">${np} nouvelle(s)</span>`:k==="sponsors"&&due?`<span class="mbadge">${due} relance(s) en retard</span>`:"";
+  return `<div><span class="eyebrow">Administration du congrès</span><h1 class="h1">Menu principal</h1><p class="small muted" style="margin:4px 0 0">Choisissez une rubrique. Le bouton « ← Menu principal » en haut de chaque page vous ramène ici.</p></div>
+   ${MENU.map(([g,items])=>`<div class="stack" style="gap:8px"><h2 class="h3" style="margin:6px 0 0">${esc(g)}</h2><div class="mgrid">${items.map(([k,ic,l,d])=>`<button class="mtile" data-act="tab" data-v="${k}"><span class="mic" aria-hidden="true">${ic}</span><b>${esc(l)}</b><span class="small muted">${esc(d)}</span>${badge(k)}</button>`).join("")}</div></div>`).join("")}`; }
+function adminBar(){ if(S.tab==="home") return ""; const order=TABS.map(t=>t[0]).filter(k=>k!=="home"&&k!=="logi"), i=order.indexOf(S.tab), prev=order[i-1], next=order[i+1];
+  return `<div class="abar"><button class="btn sm" data-act="tab" data-v="home">← Menu principal</button><span class="small muted crumb">Menu principal › <b style="color:var(--ink)">${esc(tabLabel(S.tab))}</b></span><span class="spacer"></span>
+   ${prev?`<button class="btn subtle sm" data-act="tab" data-v="${prev}" title="${esc(tabLabel(prev))}">‹ ${esc(tabLabel(prev))}</button>`:""}
+   <select class="sel" id="tab-go" aria-label="Aller à" style="width:auto;padding:4px 8px;font-size:13px">${TABS.filter(t=>t[0]!=="logi").map(([k,l])=>`<option value="${k}"${S.tab===k?" selected":""}>${esc(l)}</option>`).join("")}</select>
+   ${next?`<button class="btn subtle sm" data-act="tab" data-v="${next}" title="${esc(tabLabel(next))}">${esc(tabLabel(next))} ›</button>`:""}</div>`; }
 function viewAdmin(){
   const nc=ISSUES.filter(i=>i.level==="critique").length;
   return `<div class="wrap admin"><nav class="rail" aria-label="Administration">${TABS.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-current="${S.tab===k}">${l}${k==="builder"&&nc?`<span class="badge">${nc}</span>`:""}${k==="proposals"&&newProps()?`<span class="badge" style="background:var(--royal)">${newProps()}</span>`:""}</button>`).join("")}
     <div class="who">Connecté : <b>${esc(S.actor)}</b><br><span class="tiny muted">Version de l'application : <b>${APP_VERSION}</b></span><br><button class="btn subtle sm" data-act="logout" style="padding-left:0">Déconnexion</button></div></nav>
-    <div class="stack" style="min-width:0">${({dash:aDash,builder:aBuilder,proposals:aProposals,regs:aRegs,sessions:aSessions,people:aPeople,symposia:aSymposia,audit:aAudit,config:aConfig,apercu:aApercu,peval:aPeval,attest:aAttest,comite:aComite,logi:aLogi,sponsors:aSponsors,proposals:aProposals})[S.tab]()}</div></div>`;
+    <div class="stack" style="min-width:0">${adminBar()}${({home:aHome,dash:aDash,builder:aBuilder,proposals:aProposals,regs:aRegs,sessions:aSessions,people:aPeople,symposia:aSymposia,audit:aAudit,config:aConfig,apercu:aApercu,peval:aPeval,attest:aAttest,comite:aComite,logi:aLogi,sponsors:aSponsors,proposals:aProposals})[S.tab]()}</div></div>`;
 }
 const sessionsAll=()=>(S.data.sessions||[]);
 const sessionsActive=()=>sessionsAll().filter(s=>!P.INACTIVE.includes(s.status));
@@ -1808,12 +1832,15 @@ async function spPutRec(s){ const v=await api.sponPut(s); const L=spD().sponsors
 const SP_DIRTY=`<span class="pill st-modifie">Modifications non enregistrées</span> <button class="btn sm" data-act="spsave">Enregistrer</button>`;
 function spSetPath(path,val){ const k=path.split("."), last=k.pop(); let o=spD(); k.forEach(x=>o=o[x]=o[x]==null?{}:o[x]); o[last]=val; S.sp.dirty=true; }
 function aSponsors(){
-  S.sp=S.sp||{}; S.sp.f=S.sp.f||{st:"",q:""}; S.sp.view=S.sp.view||"list";
+  S.sp=S.sp||{}; S.sp.f=S.sp.f||{st:"",q:""}; S.sp.view=S.sp.view||"prospects";
   if(!S.sp.ok){ spLoad(); return `<div><span class="eyebrow">Partenaires</span><h1 class="h1">Sponsors</h1></div><p class="small muted">Chargement…</p>`; }
   const d=spD(), c=spC(), cur=P.spPeriodOf(c)||{}, L=d.sponsors||[], act=L.filter(s=>s.status!=="Annulée");
   const tot=act.reduce((t,s)=>t+spAmount(s),0), paid=L.reduce((t,s)=>t+(+s.paid||0),0), m2=act.reduce((t,s)=>t+spQ(s).m2,0), bdg=act.reduce((t,s)=>t+spQ(s).badges,0);
-  const tabs=[["list","Sponsors et demandes"],["catalog","Catalogue et tarifs"],["contract","Modèle de contrat"]];
+  const tabs=[["prospects","Prospection"],["agenda","Agenda des contacts"],["stats","Statistiques"],["list","Sponsors et contrats"],["catalog","Catalogue et tarifs"],["contract","Modèle de contrat"]];
   let body="";
+  if(S.sp.view==="prospects") body=prView();
+  if(S.sp.view==="agenda") body=prAgenda();
+  if(S.sp.view==="stats") body=prStats();
   if(S.sp.view==="list"){ const f=S.sp.f, q=(f.q||"").toLowerCase(); const V=L.filter(s=>(!f.st||s.status===f.st)&&(!q||[s.num,s.company,s.brand,s.contact,s.email].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.num||"").localeCompare(String(a.num||"")));
     body=`<div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="sp-q" type="search" placeholder="N°, entreprise, contact…" value="${esc(f.q)}" style="max-width:260px">
       <select class="sel" id="sp-st" style="width:auto"><option value="">Tous les statuts</option>${SP_STATUTS.map(x=>`<option${f.st===x?" selected":""}>${x}</option>`).join("")}</select><span class="small muted">${V.length} / ${L.length}</span><span class="spacer"></span>
@@ -1924,7 +1951,177 @@ async function spXlsx(){ const X=await loadXlsx(), wb=X.utils.book_new(), L=spD(
   X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["N°","Date","Statut","Entreprise","Marque","Contact","Fonction","Téléphone","E-mail","Palier","Période","Stand","Logo","Symposium","Atelier","Badges","Emplacement","Total catalogue (DA)","Montant convenu (DA)","Encaissé (DA)","N° contrat","Secteur","NIF","Public cible","Thèmes","Notes"],
     ...L.map(s=>{ const q=spQ(s), g=k=>(q.lines.find(l=>l.kind===k)||{}).label||""; return [s.num,s.date,s.status,s.company,s.brand,s.contact,s.fonction,s.phone,s.email,spTierN(s.tier),spPerL(spPer(s)),g("surface"),g("logo"),g("symposium"),g("atelier"),g("badges"),s.emplacements||"",q.total,s.amountOverride===""||s.amountOverride==null?"":+s.amountOverride,+s.paid||"",s.contractNo||"",s.secteur||"",s.nif||"",s.publicCible||"",s.themes||"",s.notes||""]; })]),"Sponsors");
   X.writeFile(wb,"Sponsors_ICC2027.xlsx"); }
-async function spAct(a,v,t){ const d=spD();
+/* ======================= Prospection des sponsors (CRM) ======================= */
+const PR_ST=["Non contacté","À recontacter","Contacté","En discussion","Accord de principe","Sponsor confirmé","Refus"];
+const PR_CLS={"Non contacté":"#8E8A99","À recontacter":"#C27C2C","Contacté":"#3F7CA4","En discussion":"#6B4BA0","Accord de principe":"#2E8B6A","Sponsor confirmé":"#1E6B4E","Refus":"#B0435A"};
+const PR_TYPES=["Appel","WhatsApp","E-mail","Réunion","Visite","Relance","Courrier","Autre"];
+const PR_PRIO=["Haute","Moyenne","Basse"];
+const PR_SECT=["Industrie cosmétique","Laboratoire pharmaceutique","Dermocosmétique","Matières premières","Distribution","Parapharmacie / officine","Équipement / packaging","Institut / esthétique","Média / communication","Banque / assurance","Institution","Autre"];
+const prToday=()=>new Date().toISOString().slice(0,10);
+const prDA=n=>(Math.round(+n||0)).toLocaleString("fr-FR");
+const prWa=p=>{ let d=String(p||"").replace(/\D/g,""); if(!d) return ""; if(d.startsWith("00")) d=d.slice(2); else if(d.startsWith("0")) d="213"+d.slice(1); return "https://wa.me/"+d; };
+const prMain=r=>(r.contacts||[])[0]||{};
+const prLast=r=>(r.log||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+const prDue=r=>{ const n=r.nextDate; return n&&n<prToday()&&!["Sponsor confirmé","Refus"].includes(r.status); };
+const prAmount=r=>+r.agreedAmount||0;
+function prS(){ S.pr=S.pr||{f:{st:"",q:"",prio:"",owner:""},ok:false,list:[],cal:prToday().slice(0,7)}; return S.pr; }
+function prLoad(){ const R=prS(); if(R.loading) return; R.loading=true; api.prosAll().then(L=>{ R.list=L||[]; R.ok=true; R.loading=false; if(S.tab==="sponsors") render(); }).catch(e=>{ R.ok=true; R.loading=false; R.list=[]; toast(e.message); render(); }); }
+async function prPut(r){ const v=await api.prosPut(r), L=prS().list, i=L.findIndex(x=>x.id===v.id); if(i>=0) L[i]=v; else L.push(v); return v; }
+const prStChip=st=>`<span style="display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:600;color:#fff;background:${PR_CLS[st]||"#888"}">${esc(st||"Non contacté")}</span>`;
+
+function prView(){
+  const R=prS(); if(!R.ok){ prLoad(); return `<p class="small muted">Chargement de la prospection…</p>`; }
+  const f=R.f, q=(f.q||"").toLowerCase(), L=R.list;
+  const owners=[...new Set(L.map(r=>r.owner).filter(Boolean))].sort();
+  const V=L.filter(r=>(!f.st||(f.st==="__due"?prDue(r):(r.status||"Non contacté")===f.st))&&(!f.prio||r.priority===f.prio)&&(!f.owner||r.owner===f.owner)&&(!q||[r.num,r.company,r.sector,r.city,r.owner,...(r.contacts||[]).flatMap(c=>[c.name,c.email,c.phone,c.whatsapp])].join(" ").toLowerCase().includes(q)))
+    .sort((a,b)=>(prDue(b)-prDue(a))||PR_PRIO.indexOf(a.priority||"Moyenne")-PR_PRIO.indexOf(b.priority||"Moyenne")||String(a.company).localeCompare(String(b.company)));
+  const cnt=st=>L.filter(r=>(r.status||"Non contacté")===st).length, due=L.filter(prDue).length;
+  return `<div class="row" style="gap:6px;flex-wrap:wrap">${[["","Tous",L.length],...PR_ST.map(x=>[x,x,cnt(x)]),["__due","Relances en retard",due]].map(([k,l,n])=>`<button class="btn ${f.st===k?"":"subtle"} sm" data-act="sprf" data-v="${esc(k)}"${k==="__due"&&n?' style="color:var(--crit)"':""}>${esc(l)} <span class="tiny muted">${n}</span></button>`).join("")}</div>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="pr-q" type="search" placeholder="Entreprise, contact, e-mail, téléphone…" value="${esc(f.q)}" style="max-width:280px">
+    <select class="sel" id="pr-prio" style="width:auto"><option value="">Priorité : toutes</option>${PR_PRIO.map(x=>`<option${f.prio===x?" selected":""}>${x}</option>`).join("")}</select>
+    ${owners.length?`<select class="sel" id="pr-owner" style="width:auto"><option value="">Responsable : tous</option>${owners.map(x=>`<option${f.owner===x?" selected":""}>${esc(x)}</option>`).join("")}</select>`:""}
+    <span class="small muted">${V.length} / ${L.length}</span><span class="spacer"></span>
+    <button class="btn ghost sm" data-act="sprimp">Importer Excel / CSV</button><input type="file" id="pr-file" accept=".xlsx,.xls,.csv" hidden>
+    <button class="btn ghost sm" data-act="sprxlsx"${L.length?"":" disabled"}>Exporter Excel</button><button class="btn sm" data-act="spredit" data-v="">+ Nouveau prospect</button></div>
+   <div class="tw"><table><thead><tr><th>Entreprise</th><th>Contact principal</th><th>État</th><th>Dernier contact</th><th>Prochaine action</th><th>Montant</th><th></th></tr></thead><tbody>
+   ${V.map(r=>{ const c=prMain(r), l=prLast(r), wa=prWa(c.whatsapp||c.phone); return `<tr>
+     <td><button class="linkish" data-act="spredit" data-v="${esc(r.id)}" style="text-align:left"><b>${esc(r.company||"—")}</b></button><div class="tiny muted">${esc([r.num,r.sector,r.city].filter(Boolean).join(" · "))}</div>${r.priority==="Haute"?`<span class="tiny" style="color:var(--crit);font-weight:600">● priorité haute</span>`:""}</td>
+     <td class="small">${c.name?`<b>${esc(c.name)}</b>${c.role?`<span class="tiny muted"> · ${esc(c.role)}</span>`:""}`:`<span class="muted">—</span>`}<div class="tiny">${c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:""}${c.phone?` · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:""}${wa?` · <a href="${wa}" target="_blank" rel="noopener" style="color:#1E9E57;font-weight:600">WhatsApp</a>`:""}</div>${(r.contacts||[]).length>1?`<div class="tiny muted">+ ${(r.contacts||[]).length-1} autre(s)</div>`:""}</td>
+     <td><select class="sel" data-prst="${esc(r.id)}" style="width:auto;padding:3px 6px;font-size:12px;border-left:4px solid ${PR_CLS[r.status||"Non contacté"]}">${PR_ST.map(x=>`<option${(r.status||"Non contacté")===x?" selected":""}>${x}</option>`).join("")}</select></td>
+     <td class="small">${l?`${esc(fmtDay(l.date,{day:"2-digit",month:"2-digit",year:"2-digit"}))} · ${esc(l.type||"")}<div class="tiny muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.summary||"")}</div>`:`<span class="muted">Aucun</span>`}</td>
+     <td class="small">${r.nextDate?`<b style="color:${prDue(r)?"var(--crit)":"inherit"}">${esc(fmtDay(r.nextDate,{weekday:"short",day:"2-digit",month:"2-digit"}))}</b><div class="tiny muted">${esc(r.nextAction||"")}</div>`:`<span class="muted">—</span>`}</td>
+     <td class="mono small" style="white-space:nowrap">${prAmount(r)?`<b>${prDA(prAmount(r))} DA</b>`:r.estimate?`<span class="muted">visé ${prDA(r.estimate)}</span>`:"—"}</td>
+     <td style="white-space:nowrap"><button class="btn subtle sm" data-act="sprlog" data-v="${esc(r.id)}">+ Échange</button></td></tr>`; }).join("")||`<tr><td colspan="7" class="empty">${L.length?"Aucun prospect pour ce filtre.":"Ajoutez vos sponsors potentiels un par un ou importez une liste Excel (colonnes : Entreprise, Secteur, Ville, Contact, Fonction, E-mail, Téléphone, WhatsApp, Priorité, Montant visé)."}</td></tr>`}</tbody></table></div>`;
+}
+
+function prEdit(id){ const R=prS(), isNew=!id, r=isNew?{id:"PR"+Date.now().toString(36),company:"",status:"Non contacté",priority:"Moyenne",contacts:[{}],log:[],createdAt:prToday()}:clone(R.list.find(x=>x.id===id)); if(!r) return; if(!(r.contacts||[]).length) r.contacts=[{}];
+  const c=spC(), I=(k,l,o={})=>`<div${o.wide?' style="grid-column:1/-1"':""}><label class="lbl">${l}</label>${o.ta?`<textarea class="ta" rows="2" data-pre="${k}">${esc(r[k]||"")}</textarea>`:`<input class="in" data-pre="${k}" type="${o.t||"text"}" value="${esc(r[k]==null?"":r[k])}"${o.ph?` placeholder="${esc(o.ph)}"`:""}${o.list?` list="${o.list}"`:""}>`}</div>`;
+  const log=(r.log||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  modal(`<div class="stack" id="pr-edit" data-id="${esc(r.id)}" data-new="${isNew?1:""}"><span class="eyebrow">${isNew?"Nouveau prospect":"Prospect "+esc(r.num||"")}</span>
+   <div class="card stack" style="gap:8px"><b>Entreprise</b><datalist id="pr-sect">${PR_SECT.map(x=>`<option value="${esc(x)}">`).join("")}</datalist><div class="fgrid">${I("company","Entreprise / laboratoire")+I("sector","Secteur",{list:"pr-sect"})+I("city","Ville / wilaya")+I("website","Site web")}
+     <div><label class="lbl">Priorité</label><select class="sel" data-pre="priority">${PR_PRIO.map(x=>`<option${(r.priority||"Moyenne")===x?" selected":""}>${x}</option>`).join("")}</select></div>${I("owner","Responsable ASCo du suivi",{ph:"ex. Pr Zebbiche"})}
+     <div><label class="lbl">Palier visé</label><select class="sel" data-pre="targetTier"><option value="">—</option>${(c.tiers||[]).map(t=>`<option value="${esc(t.id)}"${r.targetTier===t.id?" selected":""}>${esc(t.name)}</option>`).join("")}</select></div>${I("estimate","Montant visé (DA)",{t:"number"})}</div></div>
+   <div class="card stack" style="gap:8px"><div class="row"><b>Personnes à contacter</b><span class="spacer"></span><button class="btn subtle sm" data-act="sprcadd">+ Ajouter une personne</button></div>
+     <div id="pr-contacts">${r.contacts.map((x,i)=>prContactRow(x,i)).join("")}</div></div>
+   <div class="card stack" style="gap:8px"><b>État et suivi</b><div class="fgrid">
+     <div><label class="lbl">État du contact</label><select class="sel" data-pre="status">${PR_ST.map(x=>`<option${(r.status||"Non contacté")===x?" selected":""}>${x}</option>`).join("")}</select></div>
+     ${I("nextDate","Prochaine action le",{t:"date"})+I("nextAction","Prochaine action",{ph:"Rappeler, envoyer le dossier, RDV…"})}
+     <div><label class="lbl">Palier accordé</label><select class="sel" data-pre="tier"><option value="">—</option>${(c.tiers||[]).map(t=>`<option value="${esc(t.id)}"${r.tier===t.id?" selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
+     ${I("agreedAmount","Montant du sponsoring accordé (DA)",{t:"number",ph:"si accord"})+I("notes","Notes",{ta:1,wide:1})}</div>
+     ${r.sponsorId?`<p class="small">✓ Converti en sponsor : <button class="linkish" data-act="spedit" data-v="${esc(r.sponsorId)}">ouvrir la fiche sponsor (contrat, devis)</button></p>`:""}</div>
+   <div class="card stack" style="gap:8px"><div class="row"><b>Journal des échanges</b><span class="tiny muted">${log.length} entrée(s)</span><span class="spacer"></span>${isNew?`<span class="tiny muted">Enregistrez d'abord le prospect</span>`:`<button class="btn subtle sm" data-act="sprlog" data-v="${esc(r.id)}">+ Ajouter un échange</button>`}</div>
+     ${log.length?`<div class="stack" style="gap:6px">${log.map(l=>`<div style="border-left:3px solid ${l.type==="Réunion"?"#6B4BA0":"#3F7CA4"};padding:4px 10px"><div class="small"><b>${esc(fmtDay(l.date,{weekday:"short",day:"2-digit",month:"long",year:"numeric"}))}${l.time?" · "+esc(l.time):""}</b> · ${esc(l.type||"")}${l.with?` · avec ${esc(l.with)}`:""}${l.statusAfter?` → ${prStChip(l.statusAfter)}`:""}<button class="btn subtle sm" data-act="sprlogdel" data-v="${esc(r.id)}|${esc(l.id)}" style="float:right;color:var(--crit)" title="Supprimer">×</button></div><div class="small">${esc(l.summary||"")}</div>${l.next?`<div class="tiny muted">Suite prévue le ${esc(fmtDay(l.next,{day:"2-digit",month:"2-digit",year:"numeric"}))}</div>`:""}</div>`).join("")}</div>`:`<p class="small muted">Aucun échange enregistré.</p>`}</div>
+   <div class="row" style="gap:8px">${isNew?"":`<button class="btn subtle sm" data-act="sprdel" data-v="${esc(r.id)}" style="color:var(--crit)">Supprimer</button>`}${!isNew&&!r.sponsorId&&["Accord de principe","Sponsor confirmé"].includes(r.status)?`<button class="btn ghost sm" data-act="sprconv" data-v="${esc(r.id)}">→ Créer la fiche sponsor (devis, contrat)</button>`:""}<span class="spacer"></span><button class="btn ghost" data-act="close">Fermer</button><button class="btn" data-act="sprsave">Enregistrer</button></div></div>`); prWide();
+}
+function prWide(){ const m=$$("#layer .modal"); if(m.length) m[m.length-1].style.width="min(920px,calc(100% - 32px))"; }
+const prContactRow=(x,i)=>`<div class="fgrid" data-prc="${i}" style="border-top:1px dashed var(--line);padding-top:8px">${[["name","Nom et prénom"],["role","Fonction"],["email","E-mail"],["phone","Téléphone"],["whatsapp","WhatsApp (si différent)"]].map(([k,l])=>`<div><label class="lbl">${l}</label><input class="in" data-prck="${k}" type="${k==="email"?"email":k==="name"||k==="role"?"text":"tel"}" value="${esc(x[k]||"")}"></div>`).join("")}<div style="align-self:end"><button class="btn subtle sm" data-act="sprcdel" data-v="${i}" style="color:var(--crit)">Retirer</button></div></div>`;
+function prRead(){ const box=$("#pr-edit"), id=box.dataset.id, R=prS(), base=box.dataset.new?{id,log:[],createdAt:prToday()}:clone(R.list.find(x=>x.id===id)||{id,log:[]});
+  $$("#pr-edit [data-pre]").forEach(el=>{ const k=el.dataset.pre; base[k]=el.type==="number"?(el.value===""?"":+el.value):el.value.trim(); });
+  base.contacts=$$("#pr-edit [data-prc]").map(row=>{ const o={}; $$("[data-prck]",row).forEach(el=>o[el.dataset.prck]=el.value.trim()); return o; }).filter(o=>Object.values(o).some(Boolean));
+  return base; }
+
+function prLogModal(id){ const r=prS().list.find(x=>x.id===id); if(!r) return;
+  modal(`<div class="stack" id="pr-log" data-id="${esc(id)}"><span class="eyebrow">Nouvel échange · ${esc(r.company)}</span>
+   <div class="fgrid"><div><label class="lbl">Date</label><input class="in" type="date" id="pl-date" value="${prToday()}"></div><div><label class="lbl">Heure (réunion)</label><input class="in" type="time" id="pl-time"></div>
+    <div><label class="lbl">Type</label><select class="sel" id="pl-type">${PR_TYPES.map(x=>`<option>${x}</option>`).join("")}</select></div>
+    <div><label class="lbl">Avec</label><select class="sel" id="pl-with"><option value="">—</option>${(r.contacts||[]).filter(c=>c.name).map(c=>`<option>${esc(c.name)}</option>`).join("")}</select></div></div>
+   <div><label class="lbl">Résumé de l'échange</label><textarea class="ta" rows="3" id="pl-sum" placeholder="Ce qui a été dit, demandé, convenu…"></textarea></div>
+   <div class="fgrid"><div><label class="lbl">Nouvel état</label><select class="sel" id="pl-st">${PR_ST.map(x=>`<option${(r.status||"Non contacté")===x?" selected":""}>${x}</option>`).join("")}</select></div>
+    <div><label class="lbl">Prochaine action le</label><input class="in" type="date" id="pl-next" value="${esc(r.nextDate&&r.nextDate>=prToday()?r.nextDate:"")}"></div><div><label class="lbl">Prochaine action</label><input class="in" id="pl-nexta" value="${esc(r.nextAction||"")}" placeholder="Rappeler, RDV, envoyer le dossier…"></div>
+    <div><label class="lbl">Montant accordé (DA)</label><input class="in" type="number" id="pl-amt" value="${esc(r.agreedAmount||"")}" placeholder="si accord"></div></div>
+   <div class="row" style="gap:8px"><span class="spacer"></span><button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="sprlogsave">Enregistrer l'échange</button></div></div>`, true); prWide();
+}
+
+function prAgenda(){ const R=prS(); if(!R.ok){ prLoad(); return `<p class="small muted">Chargement…</p>`; }
+  const ev=[]; R.list.forEach(r=>{ (r.log||[]).forEach(l=>{ ev.push({d:l.date,t:l.time||"",kind:l.type==="Réunion"?"Réunion":"Échange",label:`${l.type||"Échange"} · ${r.company}`,sub:l.summary||"",id:r.id,past:true}); if(l.next&&l.next!==r.nextDate) ev.push({d:l.next,kind:"Relance",label:`À faire · ${r.company}`,sub:"",id:r.id}); });
+    if(r.nextDate) ev.push({d:r.nextDate,kind:"Prochaine action",label:`${r.nextAction||"Prochaine action"} · ${r.company}`,sub:(prMain(r).name||""),id:r.id,due:prDue(r)}); });
+  const seen=new Set(), E=ev.filter(e=>{ const k=e.d+e.label+e.kind; if(seen.has(k)) return false; seen.add(k); return !!e.d; }).sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t));
+  const m=R.cal, [y,mo]=m.split("-").map(Number), first=new Date(y,mo-1,1), days=new Date(y,mo,0).getDate(), off=(first.getDay()+6)%7, today=prToday();
+  const col={"Réunion":"#6B4BA0","Échange":"#3F7CA4","Relance":"#C27C2C","Prochaine action":"#2E8B6A"};
+  const cells=[]; for(let i=0;i<off;i++) cells.push(`<div></div>`);
+  for(let d=1;d<=days;d++){ const ds=`${m}-${String(d).padStart(2,"0")}`, de=E.filter(e=>e.d===ds); cells.push(`<div style="min-height:78px;border:1px solid var(--line);border-radius:8px;padding:4px;background:${ds===today?"var(--soft)":"var(--surface)"}"><div class="tiny" style="font-weight:${ds===today?700:500}">${d}</div>${de.slice(0,3).map(e=>`<button class="linkish tiny" data-act="spredit" data-v="${esc(e.id)}" style="display:block;text-align:left;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid ${col[e.kind]};padding-left:4px;margin-top:2px${e.due?";color:var(--crit)":""}" title="${esc(e.label)}">${esc(e.t?e.t+" ":"")}${esc(e.label)}</button>`).join("")}${de.length>3?`<div class="tiny muted">+${de.length-3}</div>`:""}</div>`); }
+  const up=E.filter(e=>e.d>=today&&!e.past||e.due).slice(0,40);
+  const mname=first.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+  return `<div class="row" style="gap:8px"><button class="btn subtle sm" data-act="sprcal" data-v="-1">‹</button><b style="text-transform:capitalize;min-width:150px;text-align:center">${esc(mname)}</b><button class="btn subtle sm" data-act="sprcal" data-v="1">›</button><button class="btn subtle sm" data-act="sprcal" data-v="0">Aujourd'hui</button><span class="spacer"></span>${Object.entries(col).map(([k,c])=>`<span class="tiny"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};vertical-align:middle"></span> ${k}</span>`).join(" ")}<button class="btn ghost sm" data-act="spricsall"${up.length?"":" disabled"}>⤓ Ajouter à mon agenda (.ics)</button></div>
+   <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map(x=>`<div class="tiny muted" style="text-align:center">${x}</div>`).join("")}${cells.join("")}</div>
+   <h3 class="h3" style="margin-top:8px">À venir et en retard</h3>
+   <div class="tw"><table><thead><tr><th>Date</th><th>Quoi</th><th>Détail</th></tr></thead><tbody>${up.map(e=>`<tr><td class="small" style="white-space:nowrap;${e.due?"color:var(--crit);font-weight:600":""}">${esc(fmtDay(e.d,{weekday:"short",day:"2-digit",month:"short"}))}${e.t?" · "+esc(e.t):""}${e.due?" (en retard)":""}</td><td><span class="tiny" style="color:${col[e.kind]};font-weight:600">${esc(e.kind)}</span><div><button class="linkish" data-act="spredit" data-v="${esc(e.id)}" style="text-align:left">${esc(e.label)}</button></div></td><td class="small muted">${esc(e.sub)}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">Rien de prévu. Ajoutez une « prochaine action » ou un échange avec une date de suite.</td></tr>`}</tbody></table></div>`;
+}
+function prIcs(){ const R=prS(), today=prToday(), lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//ASCo//ICC2027 Sponsoring//FR","CALSCALE:GREGORIAN"], st=new Date().toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
+  const escI=x=>String(x||"").replace(/\\/g,"\\\\").replace(/[,;]/g,m=>"\\"+m).replace(/\n/g,"\\n");
+  const add=(d,t,sum,desc,uid)=>{ const dd=d.replace(/-/g,""); lines.push("BEGIN:VEVENT","UID:"+uid+"@asco-icc2027","DTSTAMP:"+st, t?"DTSTART:"+dd+"T"+t.replace(":","")+"00":"DTSTART;VALUE=DATE:"+dd, t?"DURATION:PT1H":"DURATION:P1D","SUMMARY:"+escI(sum),"DESCRIPTION:"+escI(desc),"END:VEVENT"); };
+  R.list.forEach(r=>{ if(r.nextDate&&r.nextDate>=today) add(r.nextDate,"",`${r.nextAction||"Relance sponsor"} — ${r.company}`,[prMain(r).name,prMain(r).phone,prMain(r).email].filter(Boolean).join(" · "),r.id+"-next"); (r.log||[]).forEach(l=>{ if(l.date>=today) add(l.date,l.time,`${l.type||"Échange"} — ${r.company}`,l.summary||"",r.id+"-"+l.id); if(l.next&&l.next>=today) add(l.next,"",`Suite — ${r.company}`,l.summary||"",r.id+"-"+l.id+"-n"); }); });
+  lines.push("END:VCALENDAR"); const b=new Blob([lines.join("\r\n")],{type:"text/calendar;charset=utf-8"}), a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="Agenda_sponsoring_ICC2027.ics"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+
+function prStats(){ const R=prS(); if(!R.ok){ prLoad(); return `<p class="small muted">Chargement…</p>`; }
+  if(!S.sp.ok){ spLoad(); }
+  const L=R.list, n=L.length, by=k=>L.filter(r=>(r.status||"Non contacté")===k).length, contacted=L.filter(r=>(r.status||"Non contacté")!=="Non contacté").length;
+  const agreed=L.filter(r=>["Accord de principe","Sponsor confirmé"].includes(r.status)), conf=by("Sponsor confirmé"), ref=by("Refus");
+  const sumAgreed=agreed.reduce((t,r)=>t+prAmount(r),0), sumConf=L.filter(r=>r.status==="Sponsor confirmé").reduce((t,r)=>t+prAmount(r),0), sumEst=L.filter(r=>r.status!=="Refus").reduce((t,r)=>t+(+r.estimate||0),0);
+  const sps=(S.sp.d&&S.sp.d.sponsors)||[], paid=sps.reduce((t,s)=>t+(+s.paid||0),0), contrat=sps.filter(s=>s.status!=="Annulée").reduce((t,s)=>t+spAmount(s),0);
+  const logs=L.flatMap(r=>(r.log||[]).map(l=>({...l,company:r.company}))), meet=logs.filter(l=>l.type==="Réunion").length, due=L.filter(prDue).length;
+  const pct=(a,b)=>b?Math.round(a/b*100)+" %":"—";
+  const bars=(pairs,fmt=x=>x,colr)=>{ const mx=Math.max(1,...pairs.map(p=>p[1])); return pairs.length?`<div class="stack" style="gap:6px">${pairs.map(([k,v])=>`<div style="display:grid;grid-template-columns:minmax(110px,30%) 1fr 90px;gap:8px;align-items:center" class="small"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(k)}">${esc(k)}</span><span style="background:var(--soft);border-radius:99px;height:10px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(v/mx*100)}%;background:${(colr&&colr(k))||"var(--royal,#4B2A6F)"};border-radius:99px"></i></span><b class="mono" style="text-align:right">${fmt(v)}</b></div>`).join("")}</div>`:`<p class="small muted">Aucune donnée.</p>`; };
+  const grp=(arr,key,val=()=>1)=>{ const o={}; arr.forEach(x=>{ const k=key(x)||"Non renseigné"; o[k]=(o[k]||0)+val(x); }); return Object.entries(o).sort((a,b)=>b[1]-a[1]); };
+  const months=[]; { const d=new Date(); d.setDate(1); for(let i=5;i>=0;i--){ const x=new Date(d); x.setMonth(d.getMonth()-i); months.push(x.toISOString().slice(0,7)); } }
+  const card=(t,b)=>`<div class="card stack" style="gap:10px"><b>${t}</b>${b}</div>`;
+  return `<div class="kpis"><div class="kpi"><b>${n}</b><span>Sponsors potentiels</span></div><div class="kpi"><b>${contacted}</b><span>Contactés (${pct(contacted,n)})</span></div><div class="kpi"><b>${agreed.length}</b><span>Accords (principe + confirmés)</span></div><div class="kpi"><b>${pct(conf,contacted)}</b><span>Taux de conversion (confirmés / contactés)</span></div>
+     <div class="kpi"><b>${prDA(sumAgreed)}</b><span>DA accordés</span></div><div class="kpi"><b>${prDA(sumConf)}</b><span>DA confirmés</span></div><div class="kpi"><b>${prDA(paid)}</b><span>DA encaissés (fiches sponsors)</span></div><div class="kpi ${due?"crit":""}"><b>${due}</b><span>Relances en retard</span></div></div>
+   <div class="kpis"><div class="kpi"><b>${prDA(sumEst)}</b><span>DA visés (hors refus)</span></div><div class="kpi"><b>${prDA(contrat)}</b><span>DA sous contrat (fiches sponsors)</span></div><div class="kpi"><b>${logs.length}</b><span>Échanges enregistrés</span></div><div class="kpi"><b>${meet}</b><span>Réunions</span></div></div>
+   <div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px">
+    ${card("Entonnoir de prospection",bars(PR_ST.map(s=>[s,by(s)]),x=>x,k=>PR_CLS[k]))}
+    ${card("Montants accordés par palier",bars(grp(agreed,r=>{ const t=(spC().tiers||[]).find(t=>t.id===r.tier); return t?t.name:"Sur mesure"; },prAmount),x=>prDA(x)+" DA"))}
+    ${card("Par secteur",bars(grp(L,r=>r.sector)))}
+    ${card("Par responsable du suivi",bars(grp(L,r=>r.owner)))}
+    ${card("Échanges par mois (6 derniers mois)",bars(months.map(mo=>[new Date(mo+"-01").toLocaleDateString("fr-FR",{month:"short",year:"2-digit"}),logs.filter(l=>String(l.date).slice(0,7)===mo).length])))}
+    ${card("Échanges par canal",bars(grp(logs,l=>l.type)))}
+   </div>
+   <div class="row"><span class="spacer"></span><button class="btn ghost sm" data-act="sprxlsx"${n?"":" disabled"}>Exporter la prospection (Excel, 3 onglets)</button></div>`;
+}
+
+async function prXlsx(){ const X=await loadXlsx(), wb=X.utils.book_new(), L=prS().list.slice().sort((a,b)=>String(a.num).localeCompare(String(b.num))), tn=id=>((spC().tiers||[]).find(t=>t.id===id)||{}).name||"";
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["N°","Entreprise","Secteur","Ville","Site web","Priorité","Responsable","État","Palier visé","Montant visé (DA)","Palier accordé","Montant accordé (DA)","Prochaine action le","Prochaine action","Dernier contact","Nb d'échanges","Contact principal","Fonction","E-mail","Téléphone","WhatsApp","Notes"],
+    ...L.map(r=>{ const c=prMain(r), l=prLast(r); return [r.num,r.company,r.sector,r.city,r.website,r.priority,r.owner,r.status||"Non contacté",tn(r.targetTier),+r.estimate||"",tn(r.tier),prAmount(r)||"",r.nextDate||"",r.nextAction||"",l?l.date+" ("+l.type+")":"",(r.log||[]).length,c.name,c.role,c.email,c.phone,c.whatsapp,r.notes]; })]),"Prospects");
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["N°","Entreprise","Nom","Fonction","E-mail","Téléphone","WhatsApp"],...L.flatMap(r=>(r.contacts||[]).map(c=>[r.num,r.company,c.name,c.role,c.email,c.phone,c.whatsapp]))]),"Contacts");
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["Date","Heure","Entreprise","Type","Avec","Résumé","État après","Suite prévue le"],...L.flatMap(r=>(r.log||[]).map(l=>[l.date,l.time||"",r.company,l.type,l.with||"",l.summary||"",l.statusAfter||"",l.next||""])).sort((a,b)=>String(b[0]).localeCompare(String(a[0])))]),"Journal");
+  X.writeFile(wb,"Prospection_sponsors_ICC2027.xlsx"); }
+async function prImport(file){ const X=/\.csv$/i.test(file.name)?null:await loadXlsx(); let rows;
+  if(X){ const wb=X.read(await file.arrayBuffer(),{type:"array"}); rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:""}); }
+  else { const t=(await file.text()).replace(/^\ufeff/,""), sep=(t.split(/\r?\n/)[0].match(/;/g)||[]).length>=(t.split(/\r?\n/)[0].match(/,/g)||[]).length?";":","; rows=t.split(/\r?\n/).filter(Boolean).map(l=>l.split(sep).map(x=>x.replace(/^"|"$/g,"").trim())); }
+  const nz=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const H=(rows[0]||[]).map(nz), col=(...al)=>H.findIndex(h=>al.some(a=>h===a||h.startsWith(a)));
+  const ix={company:col("entreprise","societe","raison sociale","laboratoire","company","nom de l entreprise"),sector:col("secteur","activite"),city:col("ville","wilaya","city"),website:col("site"),name:col("contact","personne","nom du contact","nom"),role:col("fonction","poste"),email:col("e mail","email","mail","courriel"),phone:col("telephone","tel","mobile","phone"),whatsapp:col("whatsapp"),priority:col("priorite"),estimate:col("montant vise","montant","budget"),owner:col("responsable"),status:col("etat","statut"),notes:col("notes","remarque","commentaire")};
+  if(ix.company<0) throw new Error("Colonne « Entreprise » introuvable dans la première ligne.");
+  const have=new Set(prS().list.map(r=>nz(r.company))), out=[]; let skip=0;
+  rows.slice(1).forEach((r,i)=>{ const g=k=>ix[k]>=0?String(r[ix[k]]||"").trim():""; const co=g("company"); if(!co||have.has(nz(co))){ skip++; return; } have.add(nz(co));
+    const st=PR_ST.find(x=>nz(x)===nz(g("status")))||"Non contacté", pr=PR_PRIO.find(x=>nz(x)===nz(g("priority")))||"Moyenne";
+    out.push({id:"PR"+Date.now().toString(36)+i,company:co,sector:g("sector"),city:g("city"),website:g("website"),priority:pr,owner:g("owner"),status:st,estimate:+String(g("estimate")).replace(/[^\d.]/g,"")||"",notes:g("notes"),contacts:[{name:g("name"),role:g("role"),email:g("email"),phone:g("phone"),whatsapp:g("whatsapp")}].filter(c=>Object.values(c).some(Boolean)),log:[],createdAt:prToday()}); });
+  for(let i=0;i<out.length;i+=100){ const v=await api.prosBulk(out.slice(i,i+100)); prS().list.push(...v); }
+  return {n:out.length,skip}; }
+
+async function prAct(a,v,t){ const R=prS();
+  if(a==="sprf"){ R.f.st=v; render(); return; }
+  if(a==="spredit"){ closeAll(); return prEdit(v); }
+  if(a==="sprcadd"){ const box=$("#pr-contacts"), i=$$("#pr-contacts [data-prc]").length; box.insertAdjacentHTML("beforeend",prContactRow({},i)); return; }
+  if(a==="sprcdel"){ const row=$(`#pr-contacts [data-prc="${v}"]`); if(row) row.remove(); return; }
+  if(a==="sprsave"){ const r=prRead(); if(!r.company) return toast("Indiquez le nom de l'entreprise."); if(["Accord de principe","Sponsor confirmé"].includes(r.status)&&!r.agreedAmount) toast("Pensez à indiquer le montant accordé.",4000); t.disabled=true; try{ await prPut(r); toast("Prospect enregistré."); closeAll(); render(); }catch(e){ t.disabled=false; toast(e.message); } return; }
+  if(a==="sprdel"){ if(!confirm("Supprimer ce prospect et tout son journal ?")) return; try{ await api.prosDel(v); R.list=R.list.filter(x=>x.id!==v); toast("Prospect supprimé."); closeAll(); render(); }catch(e){ toast(e.message); } return; }
+  if(a==="sprlog") return prLogModal(v);
+  if(a==="sprlogsave"){ const id=$("#pr-log").dataset.id, r=clone(R.list.find(x=>x.id===id)); const sum=$("#pl-sum").value.trim(); if(!sum) return toast("Résumez l'échange en une phrase.");
+    const e={id:"L"+Date.now().toString(36),date:$("#pl-date").value||prToday(),time:$("#pl-time").value,type:$("#pl-type").value,with:$("#pl-with").value,summary:sum,statusAfter:$("#pl-st").value,next:$("#pl-next").value,by:S.actor||""};
+    r.log=(r.log||[]).concat(e); r.status=e.statusAfter; r.nextDate=e.next; r.nextAction=$("#pl-nexta").value.trim()||(e.next?"Suite de l'échange du "+e.date.split("-").reverse().join("/"):""); const amt=$("#pl-amt").value; if(amt!=="") r.agreedAmount=+amt;
+    t.disabled=true; try{ await prPut(r); toast("Échange enregistré."); closeAll(); render(); }catch(err){ t.disabled=false; toast(err.message); } return; }
+  if(a==="sprlogdel"){ const [id,lid]=v.split("|"); if(!confirm("Supprimer cet échange du journal ?")) return; const r=clone(R.list.find(x=>x.id===id)); r.log=(r.log||[]).filter(l=>l.id!==lid); try{ await prPut(r); closeAll(); prEdit(id); }catch(e){ toast(e.message); } return; }
+  if(a==="sprconv"){ const r=clone(R.list.find(x=>x.id===v)), c=spC(), main=prMain(r), tier=(c.tiers||[]).find(x=>x.id===(r.tier||r.targetTier))||c.tiers[0]||{};
+    const s={id:"SP"+Date.now().toString(36),company:r.company,secteur:r.sector,site:r.website,contact:main.name||"",fonction:main.role||"",phone:main.phone||main.whatsapp||"",email:main.email||"",status:r.status==="Sponsor confirmé"?"Confirmée":"En cours",date:prToday(),tier:tier.id||"",sel:clone(tier.comp||{}),amountOverride:r.agreedAmount||"",source:"prospection "+(r.num||""),notes:r.notes||""};
+    s.total=spQ(s).total; try{ const sv=await spPutRec(s); r.sponsorId=sv.id; await prPut(r); toast("Fiche sponsor "+sv.num+" créée : devis et contrat disponibles."); closeAll(); spEdit(sv.id); }catch(e){ toast(e.message); } return; }
+  if(a==="sprcal"){ if(v==="0") R.cal=prToday().slice(0,7); else { const [y,m]=R.cal.split("-").map(Number), d=new Date(y,m-1+(+v),1); R.cal=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); } render(); return; }
+  if(a==="spricsall"){ prIcs(); return; }
+  if(a==="sprxlsx"){ try{ await prXlsx(); }catch(e){ toast(e.message); } return; }
+  if(a==="sprimp"){ const f=$("#pr-file"); f.value=""; f.onchange=async()=>{ const file=f.files[0]; if(!file) return; try{ const r=await prImport(file); toast(`${r.n} prospect(s) importé(s)${r.skip?`, ${r.skip} ligne(s) ignorée(s) (vides ou déjà présentes)`:""}.`,6000); render(); }catch(e){ toast(e.message,7000); } }; f.click(); return; }
+}
+
+async function spAct(a,v,t){ if(/^spr/.test(a)) return prAct(a,v,t); const d=spD();
   if(a==="spview"){ S.sp.view=v; render(); return; }
   if(a==="spsave"){ try{ await spSave("Sponsoring enregistré."); render(); }catch(e){ toast(e.message); } return; }
   if(a==="spcatreset"){ if(!confirm("Remplacer le catalogue (périodes, options, paliers) par celui d'origine ?")) return; d.catalog=P.spCat(); S.sp.dirty=true; render(); return; }
@@ -2431,7 +2628,7 @@ document.addEventListener("click",async e=>{
     case "login": { const name=$("#lg-name").value.trim(), pw=$("#lg-pw").value; if(!name){ $("#lg-err").innerHTML=`<div class="notice crit">Indiquez votre nom : il apparaîtra dans le journal des modifications.</div>`; return; }
       try{ const r=await api.login(pw,name); S.token=r.token; S.actor=r.name; ss.set("fapprog_auth",{token:r.token,name:r.name}); await reload(); }catch(err){ $("#lg-err").innerHTML=`<div class="notice crit">${esc(err.message)}</div>`; } break; }
     case "logout": S.token=null; S.data=null; ss.set("fapprog_auth",null); render(); break;
-    case "tab": S.tab=v; if(v==="apercu"){ S.pdfErr=""; try{ await loadPublic(); }catch(err){} try{ S.pdfMeta=await api.pdfInfo(); }catch(err){ S.pdfErr=pdfErrMsg(err.message); } } render(); window.scrollTo(0,0); break;
+    case "tab": goTab(v); break;
     case "day": S.day=v; render(); break;
     case "issues": S.issuesOpen=!S.issuesOpen; render(); break;
     case "edit": if(Date.now()-(S.justDragged||0)<400) return; closeAll(); openEditor(v); break;
@@ -2543,6 +2740,7 @@ document.addEventListener("input",e=>{
   const id=e.target.id;
   if(id==="pq"){ S.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#pq"); n.focus(); n.setSelectionRange(p,p); }
   if(id==="fs-q"){ S.filt.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#fs-q"); n.focus(); n.setSelectionRange(p,p); }
+  if(id==="pr-q"){ prS().f.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#pr-q"); n.focus(); n.setSelectionRange(p,p); return; }
   if(id==="sp-q"){ S.sp.f.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#sp-q"); n.focus(); n.setSelectionRange(p,p); }
   if(id==="lg-q"){ S.lg.f.q=e.target.value; const p=e.target.selectionStart; render(); const n=$("#lg-q"); n.focus(); n.setSelectionRange(p,p); }
   if(id==="pp-q"){ S.pq=e.target.value; const p=e.target.selectionStart; render(); const n=$("#pp-q"); n.focus(); n.setSelectionRange(p,p); }
@@ -2553,6 +2751,10 @@ document.addEventListener("change",async e=>{
   if(e.target.id==="pdf-public"){ if(e.target.checked&&!S.pdfMeta){ e.target.checked=false; toast("Générez d'abord le PDF."); return; } (async()=>{ try{ const c=clone(C()); c.pdfPublic=e.target.checked; await api.saveCongress(c); await reload(); await loadPublic(); render(); toast(e.target.checked?"Bouton « Programme PDF » visible par le public.":"Bouton « Programme PDF » masqué au public."); }catch(err){ toast(err.message); } })(); return; }
   if(e.target.id==="lg-who"){ S.lg.f.who=e.target.value; render(); return; }
   if(e.target.dataset&&e.target.dataset.lgsec){ const k=e.target.dataset.lgsec, b=$(`[data-lgbody="${k}"]`); if(b) b.style.display=$$(`#layer [data-lgsec="${k}"]`).some(x=>x.checked)?"":"none"; return; }
+  if(e.target.id==="pr-prio"){ prS().f.prio=e.target.value; render(); return; }
+  if(e.target.id==="pr-owner"){ prS().f.owner=e.target.value; render(); return; }
+  if(e.target.id==="tab-go"){ goTab(e.target.value); return; }
+  if(e.target.dataset&&e.target.dataset.prst){ const r=clone(prS().list.find(x=>x.id===e.target.dataset.prst)); if(r){ r.status=e.target.value; try{ await prPut(r); toast("État : "+r.status+(["Accord de principe","Sponsor confirmé"].includes(r.status)&&!r.agreedAmount?" — ouvrez la fiche pour indiquer le montant":"")); render(); }catch(err){ toast(err.message); } } return; }
   if(e.target.dataset&&e.target.dataset.spst){ const s=clone(spD().sponsors.find(x=>x.id===e.target.dataset.spst)); if(s){ s.status=e.target.value; try{ await spPutRec(s); toast("Statut : "+s.status); render(); }catch(err){ toast(err.message); } } return; }
   if(e.target.dataset&&(e.target.dataset.spsel||e.target.dataset.spe)&&$("#sp-edit")){ if(e.target.dataset.spe==="tier"&&e.target.value){ const tt=spC().tiers.find(x=>x.id===e.target.value); if(tt) $$("#layer [data-spsel]").forEach(el=>el.value=tt.comp[el.dataset.spsel]); }
     if(e.target.dataset.spsel){ const tsel=$("#layer [data-spe=tier]"), tt=spC().tiers.find(x=>x.id===tsel.value); if(tt&&tt.comp[e.target.dataset.spsel]!==e.target.value) tsel.value=""; } spQuoteLive(); return; }
@@ -3024,7 +3226,7 @@ async function scanBadge(){
 (async()=>{
   if(!LIVE) await api._boot();
   const h=(location.hash||"").replace("#","");
-  if(h==="admin") S.mode="admin"; if(h==="proposer") S.mode="public"; if(h==="inscription") S.mode="inscription"; if(h==="sponsors") S.mode="sponsors";
+  if(h==="admin"||/^admin\/\w+$/.test(h)){ S.mode="admin"; const tb=h.split("/")[1]; if(tb&&TABS.some(t=>t[0]===tb)) S.tab=tb; } if(h==="proposer") S.mode="public"; if(h==="inscription") S.mode="inscription"; if(h==="sponsors") S.mode="sponsors";
   { const q=new URLSearchParams(location.search); if(q.get("session")) S.openSes=q.get("session"); if(q.get("comite")) await loadComite(q.get("comite").trim()); else if(q.get("attestation")) await loadAttest("attest/"+q.get("attestation").trim()); else if(q.get("evaluation")) await loadEval("eval/"+q.get("evaluation").trim()); }
   if(/^eval\//.test(h)) await loadEval(h);
   if(/^attest\//.test(h)) await loadAttest(h);
@@ -3035,6 +3237,7 @@ async function scanBadge(){
   render();
   if(S.openSes&&S.mode==="public"){ const ps=(S.pub&&S.pub.sessions||[]).find(x=>x.id===S.openSes); if(ps){ S.pubDay=ps.day; render(); pubSessionModal(ps.id); } }
 })();
+window.addEventListener("popstate",()=>{ const h=(location.hash||"").replace("#",""); if(S.mode==="admin"&&S.token&&(h==="admin"||/^admin\/\w+$/.test(h))){ closeAll(); goTab(h.split("/")[1]||"home",true); } });
 window.addEventListener("hashchange",()=>{ const h=(location.hash||"").replace("#","");
   if(/^badge\/[0-9a-f]{16,40}$/i.test(h)){ S.mode="badge"; S.badge=null; S.badgeErr=""; render(); api.getBadge(h.slice(6).toLowerCase()).then(b=>{ S.badge=b; render(); }).catch(e=>{ S.badgeErr=e.message; render(); }); window.scrollTo(0,0); }
   else if(/^eval\//.test(h)) loadEval(h);

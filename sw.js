@@ -3,8 +3,8 @@
    · Pages : réseau d'abord, cache en secours. Fichiers statiques : cache puis mise à jour en arrière-plan.
    · Les appels /api (POST) ne passent jamais par le cache : le programme hors ligne est conservé par la page elle-même.
    Changer VERSION à chaque mise à jour importante force le renouvellement du cache. */
-const VERSION = 'icc27-v4';
-const SHELL = ['/', '/icc', '/config.js', '/i18n.js', '/i18n-en.js', '/lib/programme.js', '/manifest.webmanifest',
+const VERSION = 'icc27-v5';
+const SHELL = ['/', '/icc', '/asco.webmanifest', '/assets/asco-app/icon-192.png', '/config.js', '/i18n.js', '/i18n-en.js', '/lib/programme.js', '/manifest.webmanifest',
   '/soumission', '/assets/logo-asco-symbole.png', '/assets/logo-asco-blanc.png',
   '/assets/app/icon-192.png', '/assets/app/icon-512.png', '/assets/app/apple-touch-icon.png', '/assets/app/favicon-32.png'];
 
@@ -45,5 +45,20 @@ self.addEventListener('fetch', e => {
     const hit = await c.match(req, { ignoreSearch: true });
     const net = fetch(req).then(res => { if (res && res.ok) c.put(req, res.clone()); return res; }).catch(() => hit);
     return hit || net;
+  }));
+});
+
+/* Notifications push du portail ASCo */
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'ASCo', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'ASCo', { body: d.body || '', icon: '/assets/asco-app/icon-192.png', badge: '/assets/asco-app/icon-192.png', tag: d.tag || undefined, data: { url: d.url || '/' }, lang: 'fr' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list.find(c => new URL(c.url).origin === self.location.origin && 'focus' in c);
+    if (w) { w.navigate(url).catch(() => null); return w.focus(); }
+    return self.clients.openWindow(url);
   }));
 });

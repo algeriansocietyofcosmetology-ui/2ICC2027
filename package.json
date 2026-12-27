@@ -5,6 +5,7 @@
   "description": "2ICC 2027 – Société Algérienne de Cosmétologie : soumission des résumés, programme scientifique, inscriptions, attestations",
   "dependencies": {
     "@upstash/redis": "1.34.3",
-    "nodemailer": "6.9.16"
+    "nodemailer": "6.9.16",
+    "web-push": "3.6.7"
   }
 }

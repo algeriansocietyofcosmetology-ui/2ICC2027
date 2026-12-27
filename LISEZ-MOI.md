@@ -12,6 +12,20 @@ Un seul site regroupe le portail de la société et tout le congrès, avec une b
 
 Les anciennes adresses du congrès (`/#inscription`, `/?attestation=…`, QR codes des badges et des sessions) sont redirigées automatiquement vers `/icc`.
 
+## Administration du congrès : menu principal et prospection des sponsors
+
+- À la connexion, un **menu principal** présente toutes les rubriques en tuiles (Programme, Participants, Partenaires, Pilotage). En haut de chaque page : « ← Menu principal », le fil d'Ariane, « ‹ précédent / suivant › » et une liste « Aller à… ». Le bouton Retour du navigateur fonctionne entre les rubriques.
+- **Sponsors › Prospection** : liste des sponsors potentiels (saisie ou import Excel/CSV), personnes à contacter (e-mail, téléphone, lien WhatsApp direct), état du contact (Non contacté, À recontacter, Contacté, En discussion, Accord de principe, Sponsor confirmé, Refus), priorité, responsable, montant visé et montant accordé.
+- **Journal des échanges** (appel, WhatsApp, e-mail, réunion, visite…) avec date, heure, résumé, nouvel état et date de la suite ; « Créer la fiche sponsor » transforme un accord en sponsor (devis et contrat).
+- **Agenda des contacts** : calendrier mensuel, liste « À venir et en retard », export .ics vers Google Agenda / Outlook / iPhone.
+- **Statistiques** : entonnoir, taux de conversion, montants visés / accordés / confirmés / encaissés, répartition par palier, secteur, responsable, mois et canal ; export Excel (prospects, contacts, journal).
+
+## Application installable et notifications
+
+- Le portail s'installe comme une application (téléphone, tablette, ordinateur) : bouton « 📲 Installer l'app » en haut de page et bandeau sous le congrès sur l'accueil. Sur iPhone, la marche à suivre (Partager › Sur l'écran d'accueil) s'affiche.
+- « 🔔 Notifications » abonne l'appareil. Une notification part automatiquement à chaque nouvelle actualité ou nouvel événement publié ; l'équipe peut aussi envoyer un message libre depuis Administration › Notifications.
+- Rien à configurer : les clés de notification (VAPID) sont créées automatiquement et gardées dans la base. Facultatif : `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`.
+
 ## Portail ASCo : administration et connexion unique
 
 - **Première connexion** : `/#/connexion`, identifiant `admin`, mot de passe = `ADMIN_PASSWORD` (le même que celui du congrès). À cette première connexion, la base du portail est créée avec le contenu de départ (pages, événements, actualités…), sans aucun compte ni membre fictif.

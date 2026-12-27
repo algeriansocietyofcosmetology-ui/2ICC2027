@@ -17,12 +17,12 @@ const parse = s => { if (s == null) return null; if (typeof s === 'object') retu
 const hObj = h => h || {};
 const today = () => new Date().toISOString().slice(0, 10);
 
-const COLS = ['users', 'members', 'memberships', 'payments', 'registrations', 'certificates', 'events', 'news', 'documents', 'videos', 'albums', 'publications', 'partners', 'board', 'speakers', 'categories', 'notifications', 'newsletter', 'messages', 'auditLogs'];
+const COLS = ['users', 'members', 'memberships', 'companies', 'payments', 'registrations', 'certificates', 'events', 'news', 'documents', 'videos', 'albums', 'publications', 'partners', 'board', 'speakers', 'categories', 'notifications', 'newsletter', 'messages', 'auditLogs'];
 const OBJS = ['settings', 'pages', 'translations', 'meta'];
 const kc = c => `${NS}:c:${c}`, ko = o => `${NS}:o:${o}`, kb = id => `${NS}:b:${id}`, KEMAIL = `${NS}:email`;
 
 /* Droits de l'équipe : module → collections (miroir de MODULES / ROLES du portail) */
-const MODCOLS = { requests: ['memberships', 'members'], members: ['members', 'memberships'], payments: ['payments', 'memberships'], categories: ['categories'], events: ['events'], registrations: ['registrations'], certificates: ['certificates'], speakers: ['speakers'],
+const MODCOLS = { companies: ['companies', 'payments'], requests: ['memberships', 'members'], members: ['members', 'memberships'], payments: ['payments', 'memberships'], categories: ['categories'], events: ['events'], registrations: ['registrations'], certificates: ['certificates'], speakers: ['speakers'],
   news: ['news'], documents: ['documents'], publications: ['publications'], videos: ['videos'], albums: ['albums'], partners: ['partners'], board: ['board'], content: ['pages'], notifications: ['notifications'], newsletter: ['newsletter'], messages: ['messages'],
   settings: ['settings', 'meta'], translations: ['translations'], users: ['users'], audit: ['auditLogs'], backup: COLS.concat(OBJS) };
 const ROLEMODS = { training: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'documents', 'notifications', 'icc'], events: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'partners', 'albums', 'videos', 'documents', 'notifications', 'icc'],
@@ -77,7 +77,7 @@ function viewFor(D, s) {
     events: D.events.filter(pub).map(e => ({ ...e, _reg: regCount[e.id] || 0 })), news: D.news.filter(pub), videos: D.videos, albums: D.albums, publications: D.publications,
     partners: D.partners, board: D.board, speakers: D.speakers, categories: D.categories.filter(c => c.active !== false),
     documents: D.documents.filter(d => d.visibility !== 'admins').map(d => (d.visibility === 'public' || (d.visibility === 'members' && act)) ? d : { ...d, file: d.file ? { name: d.file.name } : undefined }),
-    users: [], members: [], memberships: [], payments: [], registrations: [], certificates: [], notifications: [], newsletter: [], messages: [], auditLogs: []
+    users: [], members: [], memberships: [], companies: [], payments: [], registrations: [], certificates: [], notifications: [], newsletter: [], messages: [], auditLogs: []
   };
   const listed = D.members.filter(m => m.privacy && m.privacy.listed && !mine(m));
   out.members = listed.map(m => { const o = { id: m.id, userId: m.userId, title: m.title, firstName: m.firstName, lastName: m.lastName, tags: m.tags, privacy: m.privacy }; (m.privacy.fields || []).forEach(f => { if (f in m) o[f] = m[f]; }); return o; });
@@ -94,7 +94,7 @@ function viewFor(D, s) {
 /* Contrôle d'une écriture */
 async function applyOps(s, ops, ctx) {
   if (!Array.isArray(ops) || ops.length > 400) fail('Lot invalide.');
-  const D = await readAll(), rejected = [], role = s ? s.role : 'anon', uid = s && s.uid;
+  const D = await readAll(), rejected = [], role = s ? s.role : 'anon', uid = s && s.uid, fresh = [];
   const p = db().pipeline(); let n = 0;
   const get = (c, id) => D[c] && D[c].find(x => x.id === id);
   for (const op of ops) {
@@ -118,6 +118,10 @@ async function applyOps(s, ops, ctx) {
       if (v) { v = { ...v, id }; }
       let ok = false;
       if (c === 'auditLogs') { ok = del ? ['super_admin', 'admin'].includes(role) : !ex; if (ok && v) { v.email = s ? (s.email || 'admin') : 'visiteur'; v.userId = uid || null; v.at = v.at || new Date().toISOString(); } }
+      else if (c === 'companies') {
+        ok = isStaff(s) ? staffCan(role, c) : (!ex && !del && !!v);
+        if (ok && !isStaff(s)) { v.status = 'recue'; v.createdAt = new Date().toISOString(); delete v.paidAt; delete v.end; if (!Array.isArray(v.collaborators) || v.collaborators.length > 50) ok = false; }
+      }
       else if (c === 'messages' || c === 'newsletter') { ok = isStaff(s) ? staffCan(role, c) : (!ex && !del); if (ok && !isStaff(s) && c === 'newsletter') { const em = String(v.email || '').toLowerCase().trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) || D.newsletter.some(x => x.email === em)) ok = false; else v.email = em; } }
       else if (c === 'users') {
         if (isStaff(s) && role === 'super_admin') ok = true;
@@ -155,12 +159,44 @@ async function applyOps(s, ops, ctx) {
       if (!ok) { no('droits'); continue; }
       if (del) { if (ex) { p.hdel(kc(c), id); D[c] = D[c].filter(x => x.id !== id); n++; } continue; }
       const j = JSON.stringify(v); if (j.length > 900000) { no('élément trop volumineux'); continue; }
+      if (isStaff(s) && (c === 'news' || c === 'events') && v.published !== false && (!ex || ex.published === false)) fresh.push({ c, v });
       p.hset(kc(c), { [id]: j }); if (ex) Object.assign(ex, v); else D[c].push(v); n++;
     } catch (e) { no(e instanceof UserError ? e.message : 'erreur'); }
   }
   if (n) await p.exec();
-  return { applied: n, rejected };
+  let pushed = null;
+  if (fresh.length && !(D.settings && D.settings.pushAuto === false) && fresh.length <= 5) {
+    try { for (const f of fresh) pushed = await pushSend(f.c === 'news'
+      ? { title: 'Nouvelle actualité ASCo', body: txt(f.v.title), url: '/#/actualite/' + f.v.id, tag: 'news-' + f.v.id }
+      : { title: (EV_TYPE[f.v.type] || 'Nouvel événement') + ' — ASCo', body: txt(f.v.title) + (f.v.date ? ' · ' + f.v.date.split('-').reverse().join('/') : ''), url: '/#/evenement/' + f.v.id, tag: 'event-' + f.v.id }); } catch (e) { console.error('push', e.message); }
+  }
+  return { applied: n, rejected, pushed };
 }
+
+/* Notifications push (Web Push) : clés VAPID créées automatiquement au premier usage et gardées dans la base. */
+let _wp; const webpush = () => _wp || (_wp = require('web-push'));
+const KPUSH = `${NS}:push`;
+async function vapid() {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  let v = parse(await db().get(`${NS}:vapid`));
+  if (!v || !v.publicKey) { v = webpush().generateVAPIDKeys(); await db().set(`${NS}:vapid`, JSON.stringify(v)); }
+  return v;
+}
+async function pushSend(payload) {
+  const v = await vapid(), subs = hObj(await db().hgetall(KPUSH));
+  webpush().setVapidDetails('mailto:' + (process.env.PUSH_CONTACT || 'algeriansocietyofcosmetology@gmail.com'), v.publicKey, v.privateKey);
+  const body = JSON.stringify(payload), gone = []; let sent = 0;
+  await Promise.allSettled(Object.entries(subs).map(async ([id, x]) => {
+    const sub = parse(x); if (!sub || !sub.endpoint) { gone.push(id); return; }
+    try { await webpush().sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, body, { TTL: 3 * 86400, urgency: 'normal' }); sent++; }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) gone.push(id); }
+  }));
+  if (gone.length) await db().hdel(KPUSH, ...gone);
+  return { sent, removed: gone.length, total: Object.keys(subs).length };
+}
+const EV_TYPE = { congres: 'Congrès', formation: 'Formation', webinar: 'Webinaire', workshop: 'Atelier', conference: 'Conférence', journee: 'Journée scientifique', table_ronde: 'Table ronde' };
+const txt = v => !v ? '' : typeof v === 'object' ? (v.fr || v.en || '') : String(v);
+const pushStaff = s => isStaff(s) && ['super_admin', 'admin', 'communication', 'events'].includes(s.role);
 
 /* Vérification publique d'une carte, d'un certificat ou d'un badge */
 const fmtD = iso => { if (!iso) return '—'; const d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); };
@@ -223,6 +259,21 @@ const PUBLIC = {
   ascoHit: async (ctx, s, c, id) => {
     await rateLimit(ctx.ip, 'hit', 120, 3600); const f = { videos: 'views', documents: 'downloads' }[c]; if (!f || !/^[\w.-]{1,80}$/.test(String(id))) return false;
     const x = parse(await db().hget(kc(c), String(id))); if (!x) return false; x[f] = (+x[f] || 0) + 1; await db().hset(kc(c), { [x.id]: JSON.stringify(x) }); return true;
+  },
+  ascoPushKey: async () => ({ key: (await vapid()).publicKey }),
+  ascoPushSub: async (ctx, s, sub) => {
+    await rateLimit(ctx.ip, 'psub', 20, 3600);
+    if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || sub.endpoint.length > 800 || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) fail('Abonnement invalide.');
+    const id = crypto.createHash('sha256').update(sub.endpoint).digest('hex').slice(0, 40);
+    await db().hset(KPUSH, { [id]: JSON.stringify({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh).slice(0, 200), auth: String(sub.keys.auth).slice(0, 100) }, at: new Date().toISOString(), uid: s ? s.uid : null }) });
+    return true;
+  },
+  ascoPushUnsub: async (ctx, s, endpoint) => { const id = crypto.createHash('sha256').update(String(endpoint || '')).digest('hex').slice(0, 40); await db().hdel(KPUSH, id); return true; },
+  ascoPushStats: async (ctx, s) => { if (!pushStaff(s)) fail('Accès réservé.'); const h = hObj(await db().hgetall(KPUSH)); return { total: Object.keys(h).length }; },
+  ascoPushSend: async (ctx, s, title, body, url) => {
+    if (!pushStaff(s)) fail('Accès réservé.'); title = String(title || '').trim().slice(0, 80); body = String(body || '').trim().slice(0, 240); url = String(url || '/').trim().slice(0, 300);
+    if (!title) fail('Indiquez un titre.'); if (!/^\/|^#/.test(url)) url = '/'; if (url.startsWith('#')) url = '/' + url;
+    return pushSend({ title, body, url, tag: 'manual-' + Date.now() });
   },
   ascoVisit: async (ctx) => { await rateLimit(ctx.ip, 'visit', 20, 3600); await db().incr(`${NS}:visits`); return true; }
 };

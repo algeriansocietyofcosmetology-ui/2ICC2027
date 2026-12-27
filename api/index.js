@@ -18,7 +18,7 @@ const { Redis } = require('@upstash/redis');
 const PROG = require('../lib/programme.js');
 
 const NS = (process.env.DB_PREFIX || 'icc27') + ':prog';
-const K = { logi: `${NS}:logi`, spons: `${NS}:sponsoring`, sponreq: `${NS}:sponsors`, sponseq: `${NS}:sponseq`, pdfMeta: `${NS}:pdf:meta`, pdfData: `${NS}:pdf:data`, congress: `${NS}:congress`, sessions: `${NS}:sessions`, persons: `${NS}:persons`, proposals: `${NS}:proposals`, regs: `${NS}:registrations`, mails: `${NS}:mails`, attnote: `${NS}:attnote`, comite: `${NS}:comite`, comimg: `${NS}:comimg`, attsent: `${NS}:attsent`, attpart: `${NS}:attpart`, coauth: `${NS}:coauth`, peval: `${NS}:peval`, imgs: `${NS}:imgs`, audit: `${NS}:audit`, seq: `${NS}:seq:` };
+const K = { prospects: `${NS}:prospects`, prosseq: `${NS}:prosseq`, logi: `${NS}:logi`, spons: `${NS}:sponsoring`, sponreq: `${NS}:sponsors`, sponseq: `${NS}:sponseq`, pdfMeta: `${NS}:pdf:meta`, pdfData: `${NS}:pdf:data`, congress: `${NS}:congress`, sessions: `${NS}:sessions`, persons: `${NS}:persons`, proposals: `${NS}:proposals`, regs: `${NS}:registrations`, mails: `${NS}:mails`, attnote: `${NS}:attnote`, comite: `${NS}:comite`, comimg: `${NS}:comimg`, attsent: `${NS}:attsent`, attpart: `${NS}:attpart`, coauth: `${NS}:coauth`, peval: `${NS}:peval`, imgs: `${NS}:imgs`, audit: `${NS}:audit`, seq: `${NS}:seq:` };
 class UserError extends Error {}
 const fail = m => { throw new UserError(m); };
 
@@ -328,6 +328,15 @@ const ADMIN = {
     if (!v.num) v.num = 'SP-' + String(await db().incr(K.sponseq)).padStart(3, '0'); v.at = new Date().toISOString(); v.by = a; const j = JSON.stringify(v); if (j.length > 30000) fail('Fiche sponsor trop volumineuse.');
     await db().hset(K.sponreq, { [v.id]: j }); return v; },
   sponDel: async (a, id) => { await db().hdel(K.sponreq, String(id || '')); return true; },
+  /* Prospection des sponsors : entreprises ciblées, contacts, état, journal des échanges */
+  prosAll: async () => hAll(K.prospects),
+  prosPut: async (a, rec) => { const v = clipData(rec || {}, 0); if (!v.id || !/^[A-Za-z0-9_-]{1,40}$/.test(v.id)) fail('Prospect invalide.');
+    if (!v.num) v.num = 'PR-' + String(await db().incr(K.prosseq)).padStart(3, '0'); v.at = new Date().toISOString(); v.by = a; const j = JSON.stringify(v); if (j.length > 60000) fail('Fiche prospect trop volumineuse.');
+    await db().hset(K.prospects, { [v.id]: j }); return v; },
+  prosBulk: async (a, list) => { if (!Array.isArray(list) || list.length > 500) fail('Liste invalide.'); const out = [];
+    for (const rec of list) { const v = clipData(rec || {}, 0); if (!v.id || !/^[A-Za-z0-9_-]{1,40}$/.test(v.id)) continue; if (!v.num) v.num = 'PR-' + String(await db().incr(K.prosseq)).padStart(3, '0'); v.at = new Date().toISOString(); v.by = a; out.push(v); }
+    if (out.length) await db().hset(K.prospects, Object.fromEntries(out.map(v => [v.id, JSON.stringify(v)]))); return out; },
+  prosDel: async (a, id) => { await db().hdel(K.prospects, String(id || '')); return true; },
   attNotes: async () => hObj(await db().hgetall(K.attnote) || {}),
   attNoteSet: async (a, kind, id, text) => { if (!PROG.ATTEST[kind]) fail('Type d\'attestation inconnu.'); id = String(id || ''); if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) fail('Attestation inconnue.');
     const t = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 300); if (t) await db().hset(K.attnote, { [kind + ':' + id]: t }); else await db().hdel(K.attnote, kind + ':' + id); return t; },
