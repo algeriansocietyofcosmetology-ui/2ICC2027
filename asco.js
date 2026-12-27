@@ -278,6 +278,28 @@ const PUBLIC = {
     return true;
   },
   ascoPushUnsub: async (ctx, s, endpoint) => { const id = crypto.createHash('sha256').update(String(endpoint || '')).digest('hex').slice(0, 40); await db().hdel(KPUSH, id); return true; },
+  /* Traduction automatique FR -> EN/AR pour l’équipe : DeepL (DEEPL_API_KEY) ou Google (GOOGLE_TRANSLATE_KEY) si configurés, sinon MyMemory (gratuit ; TRANSLATE_EMAIL augmente le quota). Résultats mis en cache. */
+  ascoTranslate: async (ctx, s, text, lang) => { if (!isStaff(s)) fail('Accès réservé.'); text = String(text || '').slice(0, 5000); lang = lang === 'ar' ? 'ar' : 'en'; if (!text.trim()) return { text: '' };
+    await rateLimit(ctx.ip, 'tr', 400, 3600); const KT = `${NS}:tr`, h = crypto.createHash('sha1').update(lang + '|' + text).digest('hex'), hit = await db().hget(KT, h); if (hit) return { text: String(hit), cached: true };
+    let out = '', via = '';
+    try {
+      if (process.env.DEEPL_API_KEY) { const k = process.env.DEEPL_API_KEY, url = (k.endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com') + '/v2/translate';
+        const r = await fetch(url, { method: 'POST', headers: { Authorization: 'DeepL-Auth-Key ' + k, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: [text], source_lang: 'FR', target_lang: lang === 'en' ? 'EN-GB' : 'AR' }) });
+        if (r.ok) { out = (((await r.json()).translations || [])[0] || {}).text || ''; via = 'deepl'; } }
+      if (!out && process.env.GOOGLE_TRANSLATE_KEY) { const r = await fetch('https://translation.googleapis.com/language/translate/v2?key=' + encodeURIComponent(process.env.GOOGLE_TRANSLATE_KEY), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: text, source: 'fr', target: lang, format: 'text' }) });
+        if (r.ok) { const j = await r.json(); out = (((j.data || {}).translations || [])[0] || {}).translatedText || ''; via = 'google'; } }
+    } catch (e) { out = ''; }
+    if (!out) { const parts = [];
+      for (const p of text.split(/(\n+)/)) { if (!p.trim()) { parts.push(p); continue; } const chunks = []; let cur = '';
+        for (const sent of p.match(/[^.!?;:]+[.!?;:]*\s*/g) || [p]) { if ((cur + sent).length > 450 && cur) { chunks.push(cur); cur = ''; } cur += sent; } if (cur) chunks.push(cur);
+        const tr = [];
+        for (const c of chunks) { const u = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(c.trim()) + '&langpair=fr|' + lang + (process.env.TRANSLATE_EMAIL ? '&de=' + encodeURIComponent(process.env.TRANSLATE_EMAIL) : '');
+          let j = null; try { const r = await fetch(u); j = r.ok ? await r.json() : null; } catch (e) { j = null; }
+          if (!j || String(j.responseStatus) !== '200') fail('service de traduction indisponible (quota atteint ?). Réessayez plus tard ou ajoutez DEEPL_API_KEY dans Vercel.');
+          tr.push(j.responseData.translatedText); }
+        parts.push(tr.join(' ')); }
+      out = parts.join(''); via = 'mymemory'; }
+    if (out) await db().hset(KT, { [h]: out }); return { text: out, via }; },
   ascoPushStats: async (ctx, s) => { if (!pushStaff(s)) fail('Accès réservé.'); const h = hObj(await db().hgetall(KPUSH)); return { total: Object.keys(h).length }; },
   ascoPushSend: async (ctx, s, title, body, url) => {
     if (!pushStaff(s)) fail('Accès réservé.'); title = String(title || '').trim().slice(0, 80); body = String(body || '').trim().slice(0, 240); url = String(url || '/').trim().slice(0, 300);
