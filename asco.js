@@ -25,8 +25,8 @@ const kc = c => `${NS}:c:${c}`, ko = o => `${NS}:o:${o}`, kb = id => `${NS}:b:${
 const MODCOLS = { journal: ['articles', 'pages'], finance: ['finances'], bilan: [], companies: ['companies', 'payments'], requests: ['memberships', 'members'], members: ['members', 'memberships'], payments: ['payments', 'memberships'], categories: ['categories'], events: ['events'], registrations: ['registrations'], certificates: ['certificates'], speakers: ['speakers'],
   news: ['news'], documents: ['documents'], publications: ['publications'], videos: ['videos'], albums: ['albums'], partners: ['partners'], board: ['board'], content: ['pages'], notifications: ['notifications'], newsletter: ['newsletter'], messages: ['messages'],
   settings: ['settings', 'meta'], translations: ['translations'], users: ['users'], audit: ['auditLogs'], backup: COLS.concat(OBJS) };
-const ROLEMODS = { treasurer: ['dashboard', 'finance'], secretary: ['dashboard', 'bilan'], training: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'documents', 'notifications', 'icc'], events: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'partners', 'albums', 'videos', 'documents', 'notifications', 'icc'],
-  communication: ['dashboard', 'journal', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations'] };
+const ROLEMODS = { treasurer: ['dashboard', 'finance'], secretary: ['dashboard', 'bilan', 'mailing'], training: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'documents', 'notifications', 'icc'], events: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'partners', 'albums', 'videos', 'documents', 'notifications', 'icc'],
+  communication: ['dashboard', 'mailing', 'journal', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations'] };
 const STAFF = ['super_admin', 'admin', 'training', 'events', 'communication', 'treasurer', 'secretary'];
 const FIN_ROLES = ['super_admin', 'treasurer'];
 function staffCan(role, col) {
@@ -243,7 +243,161 @@ async function congress(s) {
   return { stats: { ...ps, abstracts: rs }, sso: ['super_admin', 'admin'].includes(s.role) || s.role === 'events' ? { prog: P.mintAdminToken(who), abs: R.mintAdminToken(), name: who } : null };
 }
 
+
+/* =====================================================================
+   MESSAGERIE E-MAIL DU PORTAIL : modèles, envois groupés, envois automatiques, invitations et mots de passe
+   Variables Vercel : SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM (ou RESEND_API_KEY + MAIL_FROM), MAIL_REPLY_TO (facultatif)
+   ===================================================================== */
+const nodemailer = require('nodemailer');
+const KTPL = `${NS}:mailtpl`, KMLOG = `${NS}:maillog`, KAUTO = `${NS}:mailauto`, kinv = t => `${NS}:inv:${t}`;
+let _smtp;
+const mailReady = () => !!((process.env.RESEND_API_KEY && process.env.MAIL_FROM) || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS));
+const MAIL_ROLES = ['super_admin', 'admin'];
+const mailStaff = s => !!s && (MAIL_ROLES.includes(s.role) || (ROLEMODS[s.role] || []).includes('mailing'));
+const SIGN = 'Le Bureau de la Société Algérienne de Cosmétologie (ASCo)';
+const DEFAULT_TPL = [
+  { id: 'welcome', name: 'Bienvenue — création de compte', audience: 'comptes', auto: 'signup', autoOn: true, subject: 'Bienvenue sur la plateforme de l’ASCo, {{prenom}}',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nVotre compte sur la plateforme de la Société Algérienne de Cosmétologie a bien été créé avec l’adresse {{email}}.\n\nPour devenir membre de l’ASCo et bénéficier des tarifs préférentiels (formations, congrès, ressources), complétez votre demande d’adhésion :\n{{lien_adhesion}}\n\nCotisations annuelles :\n{{tarifs_adhesion}}\n\nVotre espace personnel : {{lien_espace}}\n\nAu plaisir de vous compter parmi nos membres,' },
+  { id: 'adh_envoyee', name: 'Adhésion — demande reçue et modalités de paiement', audience: 'demandeurs', auto: 'adh_envoyee', autoOn: true, subject: 'Votre demande d’adhésion à l’ASCo — modalités de paiement',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nNous avons bien reçu votre demande d’adhésion ({{categorie}}).\n\nPour la finaliser, veuillez régler votre cotisation :\n\n{{instructions_paiement}}\n\nDès réception et vérification de votre paiement, votre adhésion sera activée et vous recevrez votre numéro de membre.\n\nSuivi de votre demande : {{lien_espace}}\n\nBien cordialement,' },
+  { id: 'adh_attente_paiement', name: 'Adhésion — dossier accepté, en attente de paiement', audience: 'demandeurs', auto: 'adh_attente_paiement', autoOn: true, subject: 'ASCo — finalisez votre adhésion',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nVotre dossier d’adhésion ({{categorie}}) a été examiné. Pour l’activer, il ne reste plus qu’à régler votre cotisation :\n\n{{instructions_paiement}}\n\nDéclarez votre paiement et joignez le justificatif depuis votre espace : {{lien_espace}}\n\nBien cordialement,' },
+  { id: 'adh_paiement_verif', name: 'Adhésion — paiement en cours de vérification', audience: 'demandeurs', auto: 'adh_paiement_verif', autoOn: true, subject: 'ASCo — paiement de votre adhésion bien reçu',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nNous avons bien pris en compte votre paiement. Il est en cours de vérification par notre trésorerie ; votre adhésion sera activée très prochainement.\n\nBien cordialement,' },
+  { id: 'adh_validee', name: 'Adhésion — validée (numéro de membre)', audience: 'membres', auto: 'adh_validee', autoOn: true, subject: 'Bienvenue parmi les membres de l’ASCo — n° {{numero_membre}}',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nNous avons le plaisir de vous confirmer votre adhésion à la Société Algérienne de Cosmétologie.\n\nNuméro de membre : {{numero_membre}}\nCatégorie : {{categorie}}\nValable jusqu’au : {{fin_adhesion}}\n\nVotre carte de membre et vos avantages sont disponibles dans votre espace : {{lien_espace}}\n\nBienvenue dans notre communauté,' },
+  { id: 'adh_refusee', name: 'Adhésion — demande non retenue', audience: 'demandeurs', auto: 'adh_refusee', autoOn: false, subject: 'Votre demande d’adhésion à l’ASCo',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nAprès examen, votre demande d’adhésion n’a pas pu être retenue pour le motif suivant :\n{{motif}}\n\nN’hésitez pas à nous contacter pour toute précision : {{email_asso}}.\n\nBien cordialement,' },
+  { id: 'adh_relance', name: 'Relance — paiement de l’adhésion', audience: 'demandeurs', auto: '', autoOn: false, subject: 'Rappel : finalisez votre adhésion à l’ASCo',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nVotre demande d’adhésion est toujours en attente de paiement. Pour l’activer :\n\n{{instructions_paiement}}\n\nVotre espace : {{lien_espace}}\n\nBien cordialement,' },
+  { id: 'adh_renouvellement', name: 'Renouvellement de la cotisation', audience: 'membres', auto: '', autoOn: false, subject: 'ASCo — renouvelez votre adhésion',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nVotre adhésion à l’ASCo (n° {{numero_membre}}) arrive à échéance le {{fin_adhesion}}. Pour continuer à bénéficier de vos avantages, renouvelez-la dès maintenant depuis votre espace :\n{{lien_espace}}\n\nMerci de votre fidélité,' },
+  { id: 'adh_invitation', name: 'Invitation à adhérer (comptes sans adhésion)', audience: 'sans_adhesion', auto: '', autoOn: false, subject: 'Rejoignez la Société Algérienne de Cosmétologie',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nVous disposez d’un compte sur notre plateforme mais n’êtes pas encore membre de l’ASCo. L’adhésion vous donne accès aux tarifs préférentiels des formations et du congrès, aux ressources réservées et au réseau des professionnels de la cosmétologie.\n\nCotisations annuelles :\n{{tarifs_adhesion}}\n\nAdhérer en ligne : {{lien_adhesion}}\n\nBien cordialement,' },
+  { id: 'invite_account', name: 'Compte créé par l’ASCo — créer son mot de passe', audience: 'invites', auto: 'invite', autoOn: true, subject: 'Activez votre compte sur la plateforme de l’ASCo',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nUn compte a été créé pour vous sur la plateforme de la Société Algérienne de Cosmétologie.\n\nPour l’activer, choisissez votre mot de passe (et vérifiez votre adresse e-mail) en cliquant sur ce lien, valable 14 jours :\n{{lien_activation}}\n\nVous pourrez ensuite suivre votre adhésion, vos inscriptions et vos attestations dans votre espace.\n\nBien cordialement,' },
+  { id: 'reset_pwd', name: 'Mot de passe oublié', audience: 'comptes', auto: 'reset', autoOn: true, subject: 'ASCo — réinitialisation de votre mot de passe',
+    body: 'Bonjour {{prenom}},\n\nVous avez demandé à réinitialiser votre mot de passe. Choisissez-en un nouveau avec ce lien, valable 2 heures :\n{{lien_activation}}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.\n\nBien cordialement,' },
+  { id: 'reg_created', name: 'Formation — inscription et modalités de paiement', audience: 'inscrits', auto: 'reg_created', autoOn: true, subject: 'Inscription : {{formation}}',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nVotre inscription à « {{formation}} » ({{date_formation}}, {{lieu_formation}}) est enregistrée.\n\n{{paiement_formation}}\n\nVos inscriptions : {{lien_inscriptions}}\n\nBien cordialement,' },
+  { id: 'reg_paid', name: 'Formation — paiement reçu, inscription validée', audience: 'inscrits', auto: 'reg_paid', autoOn: true, subject: 'Paiement reçu — {{formation}}',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nNous avons bien reçu votre paiement de {{montant_formation}} : votre inscription à « {{formation}} » ({{date_formation}}, {{lieu_formation}}) est validée.\n\nÀ très bientôt,' },
+  { id: 'reg_rappel', name: 'Formation — rappel aux inscrits', audience: 'inscrits', auto: '', autoOn: false, subject: 'Rappel : {{formation}} le {{date_formation}}',
+    body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nNous vous rappelons votre participation à « {{formation}} » le {{date_formation}} ({{lieu_formation}}).\n\n{{paiement_formation}}\n\nÀ très bientôt,' },
+  { id: 'libre', name: 'Message libre', audience: 'tous', auto: '', autoOn: false, subject: '', body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\n\n\nBien cordialement,' }
+];
+async function mailTpls() { const saved = hObj(await db().hgetall(KTPL)); const out = DEFAULT_TPL.map(t => ({ ...t, ...(parse(saved[t.id]) || {}), id: t.id, builtin: true }));
+  Object.entries(saved).forEach(([id, v]) => { if (!DEFAULT_TPL.some(t => t.id === id)) { const o = parse(v); if (o && !o.deleted) out.push({ ...o, id }); } }); return out; }
+const mFmtD = d => { if (!d) return ''; const x = new Date(String(d).slice(0, 10) + 'T12:00:00Z'); return isNaN(x) ? String(d) : x.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+const fmtDA = n => (Math.round(+n || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DA';
+const Ls = v => v && typeof v === 'object' ? (v.fr || v.en || '') : String(v || '');
+const nameCaseS = v => String(v || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr').replace(/(^|[\s\-'’])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('fr'));
+const ADH_PAY_DEF = 'Montant à régler : {montant} ({type}).\n\nVirement ou versement au profit de :\n  Algerian Society of Cosmetology\n  RIB : 000 00000 0000000000 00\n  Objet : ADHESION {prenom} {nom}\n\nOu règlement en espèces auprès du secrétariat de l’ASCo.';
+const REG_PAY_DEF = 'Montant à régler : {montant} pour « {formation} ».\n\nVirement ou versement au profit de :\n  Algerian Society of Cosmetology\n  RIB : 000 00000 0000000000 00\n  Objet : FORMATION {prenom} {nom}\n\nOu règlement en espèces ou par chèque auprès du secrétariat de l’ASCo.\nDéclarez ensuite votre paiement dans « Mes inscriptions » en joignant le justificatif.';
+function mailVars(D, uid, ctx, extra = {}) {
+  const S = D.settings || {}, u = D.users.find(x => x.id === uid) || {}, m = D.members.find(x => x.userId === uid) || {};
+  const ms = D.memberships.filter(x => x.userId === uid).sort((a, b) => String(b.submittedAt || b.start || '').localeCompare(String(a.submittedAt || a.start || '')))[0] || {};
+  const cat = D.categories.find(c => c.id === (extra.categoryId || ms.categoryId)) || {}, site = ctx.site || '';
+  const prenom = nameCaseS(m.firstName || (ms.data || {}).firstName), nom = nameCaseS(m.lastName || (ms.data || {}).lastName), c = S.contact || {};
+  const fillPay = (tpl, o) => String(tpl).replace(/\{montant\}/g, o.montant).replace(/\{type\}|\{formation\}/g, o.type).replace(/\{prenom\}/g, prenom).replace(/\{nom\}/g, nom);
+  const v = { prenom, nom, titre: m.title || '', nom_complet: [m.title, prenom, nom].filter(Boolean).join(' '), email: u.email || '', telephone: m.phone || '',
+    numero_membre: ms.number || '', categorie: Ls(cat.name), montant_adhesion: fmtDA(cat.price), statut_adhesion: ms.status || '', fin_adhesion: mFmtD(ms.end), motif: ms.reason || '',
+    instructions_paiement: fillPay((S.payment || {}).instructions || ADH_PAY_DEF, { montant: fmtDA(cat.price), type: Ls(cat.name) }),
+    tarifs_adhesion: D.categories.filter(x => x.active !== false).map(x => '• ' + Ls(x.name) + ' : ' + fmtDA(x.price)).join('\n'),
+    lien_espace: site + '/#/espace', lien_adhesion: site + '/#/adhesion', lien_connexion: site + '/#/connexion', lien_inscriptions: site + '/#/espace/inscriptions', site,
+    association: 'Société Algérienne de Cosmétologie (ASCo)', email_asso: c.email || '', telephone_asso: c.phone || '', lien_activation: extra.link || '' };
+  const ev = extra.eventId && D.events.find(e => e.id === extra.eventId), reg = (extra.regId && D.registrations.find(r => r.id === extra.regId)) || (ev && D.registrations.find(r => r.eventId === ev.id && r.userId === uid && r.status !== 'annulee'));
+  const E = ev || (reg && D.events.find(e => e.id === reg.eventId));
+  if (E) { const amt = reg ? +reg.amount || 0 : +(E.price || 0), st = reg ? (reg.payStatus || (amt ? 'non_paye' : 'gratuit')) : '';
+    Object.assign(v, { formation: Ls(E.title), date_formation: mFmtD(E.date) + (E.endDate && E.endDate !== E.date ? ' – ' + mFmtD(E.endDate) : ''), lieu_formation: E.online ? 'en ligne' : (E.place || 'Alger'), montant_formation: fmtDA(amt),
+      paiement_formation: !amt || ['gratuit', 'exonere'].includes(st) ? 'Cette inscription ne nécessite aucun paiement.' : st === 'paye' ? 'Votre paiement a bien été reçu.' : st === 'en_cours' ? 'Votre paiement est en cours de vérification.' : fillPay((S.payment || {}).trainingInstructions || REG_PAY_DEF, { montant: fmtDA(amt), type: Ls(E.title) }) }); }
+  else Object.assign(v, { formation: '', date_formation: '', lieu_formation: '', montant_formation: '', paiement_formation: '' });
+  return v; }
+const fillT = (t, v) => String(t || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (k in v ? String(v[k] == null ? '' : v[k]) : m));
+const escH = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function mailFrame(body, ctx, S) { const c = (S && S.contact) || {}, site = ctx.site || '';
+  const paras = String(body).replace(/\n{3,}/g, '\n\n').split(/\n\s*\n/).filter(p => p.trim()).map(p => '<p style="margin:0 0 12px">' + escH(p).replace(/https?:\/\/[^\s<]+/g, u => { const t = u.replace(/[.,;:!?)»]+$/, ''); return '<a href="' + t + '" style="color:#4B2A6F;font-weight:bold;word-break:break-all">' + t + '</a>' + u.slice(t.length); }).replace(/\n/g, '<br>') + '</p>').join('');
+  return '<div style="background:#F6F2F8;padding:18px 8px"><div style="font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:auto;background:#fff;border:1px solid #E2D3E2;border-radius:10px;overflow:hidden">' +
+    '<div style="background:#2B0F3F;padding:18px 24px;border-bottom:4px solid #D9A65B"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>' + (site ? '<td width="140"><img src="' + escH(site) + '/assets/asco-logo-email.png" width="120" alt="ASCo" style="display:block"></td>' : '') +
+    '<td style="color:#fff;font-size:12px;line-height:1.5"><b style="font-size:15px">Société Algérienne de Cosmétologie</b><br><i style="color:#D9A65B">« Informer, former pour transformer »</i></td></tr></table></div>' +
+    '<div style="padding:24px;color:#241B33;font-size:15px;line-height:1.6">' + paras + '<p style="margin:0">' + escH(SIGN) + '</p></div>' +
+    '<div style="background:#F6F2F8;padding:12px 24px;color:#645D7C;font-size:12px;line-height:1.5">' + [c.email, c.phone, site ? '<a href="' + escH(site) + '" style="color:#645D7C">' + escH(site.replace(/^https?:\/\//, '')) + '</a>' : ''].filter(Boolean).join(' · ') + '</div></div></div>'; }
+async function mailSend(ctx, to, subject, body, S) {
+  if (!mailReady()) fail('Envoi d’e-mails non configuré : ajoutez SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS et MAIL_FROM (ou RESEND_API_KEY + MAIL_FROM) dans Vercel, puis redéployez.');
+  const from = process.env.MAIL_FROM || `"ASCo – Société Algérienne de Cosmétologie" <${process.env.SMTP_USER}>`, replyTo = process.env.MAIL_REPLY_TO || undefined;
+  const html = mailFrame(body, ctx, S), text = body + '\n\n' + SIGN;
+  if (process.env.RESEND_API_KEY) { const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: replyTo }) });
+    if (!r.ok) throw new Error('Resend ' + r.status + ' : ' + (await r.text()).slice(0, 200)); return; }
+  if (!_smtp) { const port = Number(process.env.SMTP_PORT || 465); _smtp = nodemailer.createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, auth: { user: String(process.env.SMTP_USER).trim(), pass: String(process.env.SMTP_PASS).trim() }, pool: true, maxConnections: 1, maxMessages: 100, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 }); }
+  await _smtp.sendMail({ from, to, subject, text, html, replyTo }); }
+function mailErr(e) { const m = String((e && (e.response || e.message)) || e);
+  if (/Too many login attempts|454.?4\.7\.0/i.test(m)) return 'Gmail bloque temporairement les connexions : réessayez dans 30 à 60 minutes.';
+  if (/Daily user sending limit|550.?5\.4\.5/i.test(m)) return 'Quota quotidien d’envoi atteint : reprenez demain ou utilisez un service d’envoi (Brevo, Resend).';
+  if (/EAUTH|535|Invalid login|5\.7\.8/i.test(m)) return 'Identifiant ou mot de passe SMTP refusé : vérifiez SMTP_USER et SMTP_PASS.';
+  if (/ETIMEDOUT|ECONNREFUSED|ENOTFOUND|ESOCKET/i.test(m)) return 'Serveur SMTP injoignable : vérifiez SMTP_HOST et SMTP_PORT.';
+  return m.slice(0, 200); }
+async function mailLog(o) { await db().lpush(KMLOG, JSON.stringify({ at: new Date().toISOString(), ...o })); await db().ltrim(KMLOG, 0, 499); }
+async function sendTplTo(ctx, D, tpl, uid, extra, by) { const u = D.users.find(x => x.id === uid); if (!u || !u.email || /@(local|exemple|example)\./.test(u.email)) throw new Error('adresse e-mail absente');
+  const v = mailVars(D, uid, ctx, extra); await mailSend(ctx, u.email, fillT(extra.subject != null ? extra.subject : tpl.subject, v), fillT(extra.body != null ? extra.body : tpl.body, v), D.settings); return u.email; }
+async function autoMail(ctx, D, key, tplId, uid, extra = {}) { if (!mailReady()) return { sent: false, reason: 'non configuré' };
+  const tpl = (await mailTpls()).find(t => t.id === tplId); if (!tpl || tpl.autoOn === false) return { sent: false, reason: 'désactivé' };
+  if (key && !(await db().hsetnx(KAUTO, key, new Date().toISOString()))) return { sent: false, reason: 'déjà envoyé' };
+  try { const to = await sendTplTo(ctx, D, tpl, uid, extra); await mailLog({ kind: 'auto', tpl: tpl.id, name: tpl.name, subject: fillT(tpl.subject, mailVars(D, uid, ctx, extra)), nb: 1, to: [to], fails: [] }); return { sent: true }; }
+  catch (e) { if (key) await db().hdel(KAUTO, key); await mailLog({ kind: 'auto', tpl: tpl.id, name: tpl.name, nb: 0, fails: [uid + ' : ' + mailErr(e)] }); return { sent: false, reason: mailErr(e) }; } }
+async function makeLinkToken(uid, kind, sec) { const t = crypto.randomBytes(24).toString('base64url'); await db().set(kinv(t), JSON.stringify({ uid, kind, at: Date.now() }), { ex: sec }); return t; }
+const MAIL_API = {
+  ascoMailStatus: async (ctx, s) => { if (!mailStaff(s)) fail('Accès réservé.'); return { ready: mailReady(), via: process.env.RESEND_API_KEY ? 'Resend' : process.env.SMTP_HOST ? 'SMTP ' + process.env.SMTP_HOST : '', from: process.env.MAIL_FROM || process.env.SMTP_USER || '' }; },
+  ascoMailTpls: async (ctx, s) => { if (!mailStaff(s)) fail('Accès réservé.'); return mailTpls(); },
+  ascoMailTplSave: async (ctx, s, t) => { if (!mailStaff(s)) fail('Accès réservé.'); t = t || {}; const id = String(t.id || ('tpl-' + crypto.randomBytes(5).toString('hex'))).replace(/[^\w-]/g, '').slice(0, 40);
+    const o = { name: String(t.name || 'Modèle').slice(0, 120), audience: String(t.audience || 'tous').slice(0, 30), subject: String(t.subject || '').slice(0, 250), body: String(t.body || '').slice(0, 20000), autoOn: t.autoOn !== false, updatedAt: new Date().toISOString(), by: s.email };
+    const def = DEFAULT_TPL.find(x => x.id === id); if (def) o.auto = def.auto; else o.auto = '';
+    if (t.deleted && !def) o.deleted = true; await db().hset(KTPL, { [id]: JSON.stringify(o) }); return { id }; },
+  ascoMailTplReset: async (ctx, s, id) => { if (!mailStaff(s)) fail('Accès réservé.'); await db().hdel(KTPL, String(id)); return true; },
+  ascoMailLog: async (ctx, s) => { if (!mailStaff(s)) fail('Accès réservé.'); return (await db().lrange(KMLOG, 0, 199)).map(x => typeof x === 'string' ? parse(x) : x).filter(Boolean); },
+  ascoMailPreview: async (ctx, s, o) => { if (!mailStaff(s)) fail('Accès réservé.'); o = o || {}; const D = await readAll(); const tpl = (await mailTpls()).find(t => t.id === o.tpl) || { subject: '', body: '' };
+    const v = mailVars(D, o.uid, ctx, { eventId: o.eventId, link: o.uid ? (ctx.site || '') + '/#/activer/exemple' : '' }); const subject = fillT(o.subject != null ? o.subject : tpl.subject, v), body = fillT(o.body != null ? o.body : tpl.body, v);
+    return { subject, body, html: mailFrame(body, ctx, D.settings) }; },
+  ascoMailSend: async (ctx, s, o) => { if (!mailStaff(s)) fail('Accès réservé.'); o = o || {}; const uids = (Array.isArray(o.uids) ? o.uids : []).map(String).slice(0, 40); if (!uids.length) fail('Aucun destinataire.');
+    await rateLimit('mail:' + s.uid, 'mailsend', 60, 3600); const D = await readAll(), tpl = (await mailTpls()).find(t => t.id === o.tpl) || { id: 'libre', name: 'Message libre', subject: '', body: '' };
+    if (!String(o.subject != null ? o.subject : tpl.subject).trim() || !String(o.body != null ? o.body : tpl.body).trim()) fail('Objet et message obligatoires.');
+    const sent = [], fails = [];
+    for (const uid of uids) { try { sent.push(await sendTplTo(ctx, D, tpl, uid, { eventId: o.eventId, subject: o.subject, body: o.body })); } catch (e) { const u = D.users.find(x => x.id === uid); fails.push({ uid, email: u && u.email, error: mailErr(e) }); } }
+    await mailLog({ kind: 'manuel', tpl: tpl.id, name: tpl.name, subject: o.subject != null ? o.subject : tpl.subject, nb: sent.length, to: sent.slice(0, 60), fails: fails.map(f => (f.email || f.uid) + ' : ' + f.error), by: s.email, batch: o.batch || '' });
+    return { sent: sent.length, fails }; },
+  /* Envois automatiques déclenchés par le portail (dédoublonnés) */
+  ascoMailEvent: async (ctx, s, ev, refId) => { if (!s) fail('Connexion requise.'); ev = String(ev || ''); refId = String(refId || ''); await rateLimit(ctx.ip, 'mailev', 60, 3600); const D = await readAll(), staff = isStaff(s);
+    if (ev === 'signup') { const u = D.users.find(x => x.id === refId); if (!u || (u.id !== s.uid && !staff)) fail('Refusé.'); return autoMail(ctx, D, 'signup:' + refId, 'welcome', refId); }
+    if (ev === 'adh') { const m = D.memberships.find(x => x.id === refId); if (!m || (m.userId !== s.uid && !staff)) fail('Refusé.');
+      if (!staff && m.status !== 'envoyee') return { sent: false }; const id = 'adh_' + m.status; if (!DEFAULT_TPL.some(t => t.id === id)) return { sent: false };
+      return autoMail(ctx, D, 'adh:' + refId + ':' + m.status, id, m.userId, { categoryId: m.categoryId }); }
+    if (ev === 'reg_created' || ev === 'reg_paid') { const r = D.registrations.find(x => x.id === refId); if (!r || (r.userId !== s.uid && !staff)) fail('Refusé.'); if (ev === 'reg_paid' && (!staff || r.payStatus !== 'paye')) return { sent: false };
+      return autoMail(ctx, D, ev + ':' + refId, ev, r.userId, { regId: r.id }); }
+    fail('Événement inconnu.'); },
+  /* Invitation (compte créé par l’équipe) : lien pour choisir son mot de passe et confirmer son e-mail */
+  ascoInvite: async (ctx, s, uid) => { if (!isStaff(s)) fail('Accès réservé.'); const D = await readAll(), u = D.users.find(x => x.id === uid); if (!u || u.role !== 'member') fail('Compte introuvable.');
+    const t = await makeLinkToken(u.id, 'invite', 14 * 86400), link = (ctx.site || '') + '/#/activer/' + t; let sent = false, error = '';
+    if (mailReady()) { const tpl = (await mailTpls()).find(x => x.id === 'invite_account'); try { await sendTplTo(ctx, D, tpl, u.id, { link }); sent = true; await mailLog({ kind: 'invitation', tpl: 'invite_account', name: tpl.name, subject: tpl.subject, nb: 1, to: [u.email], fails: [], by: s.email }); } catch (e) { error = mailErr(e); } }
+    else error = 'envoi d’e-mails non configuré';
+    u.invitedAt = new Date().toISOString(); await db().hset(kc('users'), { [u.id]: JSON.stringify(u) }); return { sent, error, link, email: u.email }; },
+  ascoForgot: async (ctx, s, email) => { await rateLimit(ctx.ip, 'forgot', 6, 3600); email = String(email || '').trim().toLowerCase(); const id = email && await db().hget(KEMAIL, email);
+    if (id && mailReady()) { const D = await readAll(), u = D.users.find(x => x.id === id); if (u && u.active !== false) { const t = await makeLinkToken(u.id, 'reset', 2 * 3600); const tpl = (await mailTpls()).find(x => x.id === 'reset_pwd');
+      try { await sendTplTo(ctx, D, tpl, u.id, { link: (ctx.site || '') + '/#/activer/' + t }); } catch (e) { console.error('forgot', e.message); } } }
+    return { ok: true, mail: mailReady() }; },
+  ascoLinkInfo: async (ctx, s, t) => { await rateLimit(ctx.ip, 'link', 30, 3600); const o = parse(await db().get(kinv(String(t || '').slice(0, 80)))); if (!o) fail('Lien invalide ou expiré : demandez un nouveau lien.');
+    const u = parse(await db().hget(kc('users'), o.uid)), m = (await readAll()).members.find(x => x.userId === o.uid) || {}; if (!u) fail('Compte introuvable.');
+    return { kind: o.kind, email: u.email, name: [m.title, nameCaseS(m.firstName), nameCaseS(m.lastName)].filter(Boolean).join(' ') }; },
+  ascoActivate: async (ctx, s, t, pwd, email) => { await rateLimit(ctx.ip, 'activate', 10, 3600); t = String(t || '').slice(0, 80); const o = parse(await db().get(kinv(t))); if (!o) fail('Lien invalide ou expiré : demandez un nouveau lien.');
+    if (!pwOk(pwd)) fail('Mot de passe trop faible : 8 caractères au moins, avec des lettres et des chiffres.');
+    const u = parse(await db().hget(kc('users'), o.uid)); if (!u) fail('Compte introuvable.');
+    email = String(email || u.email).trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) fail('Adresse e-mail invalide.');
+    if (email !== u.email) { const other = await db().hget(KEMAIL, email); if (other && other !== u.id) fail('Cette adresse e-mail est déjà utilisée par un autre compte.'); await db().hdel(KEMAIL, u.email); await db().hset(KEMAIL, { [email]: u.id }); u.email = email; }
+    u.ph = hashPw(pwd); delete u.hash; delete u.salt; delete u._pwd; u.mustChange = false; u.active = true; u.activatedAt = new Date().toISOString(); u.lastLogin = u.activatedAt;
+    await db().hset(kc('users'), { [u.id]: JSON.stringify(u) }); await db().del(kinv(t));
+    return { token: makeToken({ uid: u.id, role: u.role, email: u.email }), user: cleanUser(u) }; }
+};
+
 const PUBLIC = {
+  ...MAIL_API,
   ascoLoad: async (ctx, s) => ({ data: viewFor(await readAll(), s), me: s ? (s.uid === 'u-root' ? ROOT : cleanUser((await readAll()).users.find(u => u.id === s.uid)) || null) : null }),
   ascoLogin: async (ctx, s, email, pwd) => {
     await rateLimit(ctx.ip, 'login', 12, 900); email = String(email || '').trim().toLowerCase();
@@ -318,11 +472,12 @@ module.exports = async (req, res) => {
       if (q.blob) { const b = await blobGet(q.blob); if (!b) { res.status(404).end('Fichier introuvable'); return; } res.setHeader('Content-Type', b.type); res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); res.status(200).send(b.buf); return; }
       if (q.public) { const D = await readAll(); res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Vercel-CDN-Cache-Control', 'max-age=15, stale-while-revalidate=60'); res.status(200).json({ ok: true, data: { data: viewFor(D, null), me: null } }); return; }
       let dbok = false; try { await db().ping(); dbok = true; } catch (e) {}
-      res.status(200).json({ ok: true, service: 'API portail ASCo', db: dbok, admin: !!process.env.ADMIN_PASSWORD }); return;
+      res.status(200).json({ ok: true, service: 'API portail ASCo', db: dbok, admin: !!process.env.ADMIN_PASSWORD, mail: mailReady() }); return;
     }
     const body = typeof req.body === 'string' ? parse(req.body) || {} : (req.body || {});
     const fn = PUBLIC[body.fn]; if (!fn) fail('Action inconnue.');
-    const ctx = { ip: String(req.headers['x-forwarded-for'] || 'inconnu').split(',')[0].trim() };
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim(), proto = String(req.headers['x-forwarded-proto'] || (/^localhost|^127\./.test(host) ? 'http' : 'https')).split(',')[0].trim();
+    const ctx = { ip: String(req.headers['x-forwarded-for'] || 'inconnu').split(',')[0].trim(), site: process.env.SITE_URL ? String(process.env.SITE_URL).replace(/\/+$/, '') : host ? proto + '://' + host : '' };
     const data = await fn(ctx, session(body.token), ...(Array.isArray(body.args) ? body.args : []));
     res.setHeader('Cache-Control', 'no-store'); res.status(200).json({ ok: true, data });
   } catch (e) {

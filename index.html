@@ -910,7 +910,7 @@ const MODULES = [
   ['dashboard', 'Tableau de bord', 'Pilotage'], ['icc', 'Congrès ICC 2027', 'Pilotage'], ['requests', 'Demandes d’adhésion', 'Membres'], ['companies', 'Adhésions entreprises', 'Membres'], ['members', 'Membres', 'Membres'], ['payments', 'Paiements', 'Membres'], ['categories', 'Catégories et tarifs', 'Membres'],
   ['events', 'Événements et congrès', 'Événements'], ['registrations', 'Inscriptions', 'Événements'], ['certificates', 'Certificats et badges', 'Événements'], ['speakers', 'Intervenants', 'Événements'],
   ['news', 'Actualités', 'Contenus'], ['journal', 'Revue scientifique GRACE', 'Contenus'], ['documents', 'Documents', 'Contenus'], ['publications', 'Publications', 'Contenus'], ['videos', 'Vidéos', 'Contenus'], ['albums', 'Albums photos', 'Contenus'], ['partners', 'Partenaires et sponsors', 'Contenus'], ['board', 'Bureau et commissions', 'Contenus'], ['content', 'Pages institutionnelles', 'Contenus'],
-  ['notifications', 'Notifications', 'Communication'], ['newsletter', 'Newsletter', 'Communication'], ['messages', 'Messages de contact', 'Communication'],
+  ['notifications', 'Notifications', 'Communication'], ['newsletter', 'Newsletter', 'Communication'], ['messages', 'Messages de contact', 'Communication'], ['mailing', 'Messagerie e-mail', 'Communication'],
   ['finance', 'Trésorerie', 'Gestion'], ['bilan', 'Bilan moral', 'Gestion'],
   ['settings', 'Paramètres du site', 'Système'], ['translations', 'Traductions', 'Système'], ['users', 'Utilisateurs et rôles', 'Système'], ['audit', 'Journal d’audit', 'Système'], ['backup', 'Sauvegarde', 'Système'], ['techdoc', 'Documentation technique', 'Système']
 ];
@@ -918,10 +918,10 @@ const ROLES = {
   super_admin: { label: 'Super admin', perms: ['*'] },
   admin: { label: 'Admin ASCo', perms: MODULES.map(m => m[0]).filter(m => !['users', 'finance', 'bilan'].includes(m)) },
   treasurer: { label: 'Trésorier', perms: ['dashboard', 'finance'] },
-  secretary: { label: 'Secrétaire général', perms: ['dashboard', 'bilan'] },
+  secretary: { label: 'Secrétaire général', perms: ['dashboard', 'bilan', 'mailing'] },
   training: { label: 'Responsable formation', perms: ['dashboard', 'icc', 'events', 'registrations', 'certificates', 'speakers', 'documents', 'notifications', 'techdoc'], eventTypes: ['formation', 'webinar', 'workshop'] },
   events: { label: 'Responsable événements', perms: ['dashboard', 'icc', 'events', 'registrations', 'certificates', 'speakers', 'partners', 'albums', 'videos', 'documents', 'notifications', 'techdoc'] },
-  communication: { label: 'Responsable communication', perms: ['dashboard', 'journal', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations', 'techdoc'] },
+  communication: { label: 'Responsable communication', perms: ['dashboard', 'mailing', 'journal', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations', 'techdoc'] },
   member: { label: 'Membre', perms: [] }
 };
 async function pwdFields(p) { if (SERVER) return { _pwd: p }; const salt = rand(); return { salt, hash: await hashPwd(p, salt) }; }
@@ -2154,6 +2154,7 @@ V.login = (p, q) => ({
     <div class="field"><label for="l-p">${t('a.password')}</label><input id="l-p" type="password" name="password" required autocomplete="current-password"></div>
     <p class="err-msg" id="login-err" role="alert"></p>
     <button class="btn btn-primary" style="width:100%">${t('c.login')}</button></form>
+    ${SERVER ? '<p class="small" style="margin-top:10px"><a href="#" data-act="forgot">Mot de passe oublié ?</a></p>' : ''}
     <p class="small" style="margin-top:16px">${t('a.no_account')} <a href="#/inscription${q.next ? '?next=' + encodeURIComponent(q.next) : ''}">${t('c.register_account')}</a></p>
    </div>
    ${SERVER ? '' : `<details class="panel mt small"><summary style="cursor:pointer;font-weight:600">Comptes de démonstration</summary>
@@ -2752,7 +2753,7 @@ async function setMsStatus(id, status) {
     patch.start = prev && prev.end >= TODAY() ? addDays(prev.end, 1) : TODAY();
     patch.end = addYears(patch.start, 1); patch.validatedAt = TODAY();
   }
-  await API.update('memberships', id, patch);
+  await API.update('memberships', id, patch); if (SERVER) { await SYNC.flush(); mailEvent('adh', id); }
   const paidBox = $('#ms-paid');
   if (status === 'validee' && paidBox && paidBox.checked && !m.paid) await recordPayment(Q.get('memberships', id), $('#ms-method').value, $('#ms-ref').value);
   const msg = { attente_paiement: 'Votre demande d’adhésion a été enregistrée. Pour la finaliser, veuillez suivre les instructions ci-dessous :\n\n' + payInstructions(m) + '\n\nUne fois votre paiement vérifié par notre équipe, votre adhésion sera officiellement activée.', paiement_verif: 'Votre paiement a été déclaré : il est en cours de vérification par l’équipe ASCo.', verification: 'Votre demande d’adhésion est en cours de vérification.', validee: 'Votre paiement a été vérifié et votre adhésion est officiellement activée. Bienvenue dans la communauté ASCo.', refusee: 'Votre demande d’adhésion n’a pas été retenue. Motif : ' + note, suspendue: 'Votre adhésion a été suspendue. Contactez le secrétariat.' }[status];
@@ -2782,7 +2783,7 @@ A.members = (q) => {
      <label class="small flex" style="gap:6px">Adhésion depuis <input type="date" value="${esc(q.since || '')}" data-nav="${esc(nav('since'))}" style="width:auto;min-height:36px"></label>
      ${q.exp ? `<span class="chip warn">Expirant sous 60 jours</span> <a class="small" href="#/admin/members">Effacer</a>` : ''}</div>
     <div class="table-wrap" id="memt"><table class="t"><thead><tr><th>Membre</th><th>N°</th><th>Catégorie</th><th>Ville</th><th>Statut</th><th>Expiration</th><th></th></tr></thead><tbody>${rows.map(r => `<tr data-search="${esc((memberName(r.mb) + ' ' + r.u.email + ' ' + (r.mb.institution || '')).toLowerCase())}"><td><b>${esc(memberName(r.mb))}</b><div class="xs muted">${esc(r.u.email)}${r.u.active === false ? ' (compte suspendu)' : ''}</div></td><td class="small">${esc(r.m && r.m.number || '—')}</td><td class="small">${r.m ? esc(catName(r.m.categoryId)) : '—'}</td><td class="small">${esc(r.mb.city || '')}</td><td>${eff(r) === 'aucune' ? '<span class="chip grey">Sans adhésion</span>' : mChip(eff(r))}</td><td class="small">${r.m && r.m.end ? fmtDate(r.m.end) : '—'}</td>
-     <td class="actions"><button class="btn btn-sm btn-outline" data-act="member-edit" data-id="${r.mb.id}">Fiche</button>${r.m ? `<button class="btn btn-sm btn-ghost" data-act="ms-open" data-id="${r.m.id}">Adhésion</button>` : ''}<button class="btn btn-sm btn-ghost" data-act="member-renew" data-id="${r.mb.userId}">Renouveler</button><button class="btn btn-sm btn-ghost" data-act="user-toggle" data-id="${r.u.id}">${r.u.active === false ? 'Réactiver' : 'Suspendre'}</button></td></tr>`).join('')}</tbody></table></div>`;
+     <td class="actions"><button class="btn btn-sm btn-outline" data-act="member-edit" data-id="${r.mb.id}">Fiche</button>${r.m ? `<button class="btn btn-sm btn-ghost" data-act="ms-open" data-id="${r.m.id}">Adhésion</button>` : ''}<button class="btn btn-sm btn-ghost" data-act="member-renew" data-id="${r.mb.userId}">Renouveler</button>${SERVER ? `<button class="btn btn-sm btn-ghost" data-act="ml-one" data-id="${r.mb.userId}">E-mail</button>${!r.u.lastLogin && !r.u.activatedAt ? `<button class="btn btn-sm btn-ghost" data-act="ml-invite" data-id="${r.mb.userId}" title="Envoyer le lien pour créer son mot de passe">${r.u.invitedAt ? 'Relancer l’invitation' : 'Inviter'}</button>` : ''}` : ''}<button class="btn btn-sm btn-ghost" data-act="user-toggle" data-id="${r.u.id}">${r.u.active === false ? 'Réactiver' : 'Suspendre'}</button></td></tr>`).join('')}</tbody></table></div>`;
 };
 /* Colonnes de la liste des membres : l'export et l'import utilisent les mêmes, un fichier exporté peut être réimporté. */
 const MSTAT_LABEL = k => k === 'aucune' ? 'Sans adhésion' : (M_STATUS[k] || [k])[0];
@@ -2906,6 +2907,7 @@ function regPayEdit(r) { const e = Q.get('events', r.eventId) || {}, mb = Q.col(
 async function setRegPay(r, st, extra = {}) { const prev = regPay(r);
   const p = { payStatus: st, ...extra }; if (st === 'paye' && !p.paidAt) p.paidAt = r.paidAt || TODAY(); if (st !== 'paye') p.paidAt = st === 'rembourse' ? r.paidAt || '' : '';
   await API.update('registrations', r.id, p); const e = Q.get('events', r.eventId) || {};
+  if (st !== prev && st === 'paye' && SERVER) { await SYNC.flush(); mailEvent('reg_paid', r.id); }
   if (st !== prev && st === 'paye') await API.notify(r.userId, `Paiement reçu pour « ${L(e.title)} » : votre inscription est validée.`, '#/espace/inscriptions');
   if (st !== prev && st === 'non_paye' && prev === 'en_cours') await API.notify(r.userId, `Votre paiement pour « ${L(e.title)} » n’a pas pu être vérifié. Merci de contacter le secrétariat ou de déclarer à nouveau votre paiement.`, '#/espace/inscriptions'); }
 
@@ -2948,6 +2950,97 @@ async function trGroup(nm, force, langs = ['en', 'ar']) { const g = document.que
   finally { g.querySelectorAll('.tr-bar button').forEach(b => b.disabled = false); } }
 function trOpenGoogle(nm, lang) { const g = document.querySelector(`.i18n-group[data-tr="${nm}"]`), fr = g && g.querySelector(`[name="${nm}.fr"]`); if (!fr || !fr.value.trim()) return toast('Saisissez d’abord le texte en français.', 'err');
   window.open('https://translate.google.com/?sl=fr&tl=' + lang + '&op=translate&text=' + encodeURIComponent(fr.value.slice(0, 4500)), '_blank', 'noopener'); }
+
+/* =====================================================================
+   MESSAGERIE E-MAIL : modèles, envois groupés par public, envois automatiques, invitations
+   ===================================================================== */
+const mailEvent = (ev, id) => { if (SERVER && id) srv('ascoMailEvent', ev, id).catch(() => {}); };
+const MAIL_AUD = [['tous', 'Tous les comptes'], ['membres', 'Membres à jour'], ['demandeurs', 'Demandeurs d’adhésion (dossier en cours)'], ['attente', 'Demandeurs en attente de paiement'], ['expires', 'Adhésions expirées'],
+  ['sans_adhesion', 'Comptes sans adhésion'], ['invites', 'Comptes créés par l’ASCo jamais activés'], ['inscrits', 'Inscrits à une formation / un événement'], ['selection', 'Sélection manuelle']];
+const MAIL_VARS = [['prenom', 'Prénom'], ['nom', 'Nom'], ['titre', 'Titre (Pr, Dr…)'], ['email', 'E-mail'], ['numero_membre', 'N° de membre'], ['categorie', 'Catégorie d’adhésion'], ['montant_adhesion', 'Montant de la cotisation'],
+  ['instructions_paiement', 'Modalités de paiement de l’adhésion'], ['tarifs_adhesion', 'Liste des cotisations'], ['fin_adhesion', 'Fin de l’adhésion'], ['motif', 'Motif (refus)'], ['lien_espace', 'Lien vers l’espace membre'], ['lien_adhesion', 'Lien vers l’adhésion'],
+  ['formation', 'Formation'], ['date_formation', 'Date de la formation'], ['lieu_formation', 'Lieu'], ['montant_formation', 'Montant de la formation'], ['paiement_formation', 'Modalités / état du paiement de la formation'], ['lien_activation', 'Lien d’activation (invitation)'], ['email_asso', 'E-mail de l’ASCo']];
+const ML = { tpls: null, log: null, status: null, tab: 'send' };
+function mailAccounts() { return Q.col('members').filter(m => Q.get('users', m.userId) && (Q.get('users', m.userId).role || 'member') === 'member').map(m => { const u = Q.get('users', m.userId), ms = currentMembership(m.userId);
+  const open = ms && ['envoyee', 'verification', 'attente_paiement', 'paiement_verif'].includes(ms.status), exp = ms && (ms.status === 'expiree' || (ms.status === 'validee' && ms.end < TODAY()));
+  return { m, u, ms, active: isActiveMember(m.userId), open, wait: ms && ms.status === 'attente_paiement', exp, none: !ms || ['brouillon', 'refusee'].includes(ms.status), invited: !!u.mustChange && !u.activatedAt && !u.lastLogin }; }); }
+function mailAudience(aud, evId, picked) { const A = mailAccounts().filter(a => a.u.active !== false && a.u.email);
+  const f = { tous: () => A, membres: () => A.filter(a => a.active), demandeurs: () => A.filter(a => a.open), attente: () => A.filter(a => a.wait), expires: () => A.filter(a => a.exp && !a.active), sans_adhesion: () => A.filter(a => a.none && !a.active), invites: () => A.filter(a => a.invited),
+    inscrits: () => { const ids = new Set(Q.where('registrations', r => r.eventId === evId && r.status !== 'annulee').map(r => r.userId)); return A.filter(a => ids.has(a.u.id)); }, selection: () => A.filter(a => (picked || []).includes(a.u.id)) }[aud];
+  return f ? f() : []; }
+async function mailLoad(force) { if (!SERVER) return; try { if (force || !ML.tpls) ML.tpls = await srv('ascoMailTpls'); if (force || !ML.status) ML.status = await srv('ascoMailStatus'); } catch (e) { ML.err = e.message; } }
+A.mailing = (q) => {
+  if (!SERVER) return adminHead('Messagerie e-mail', '') + '<div class="panel"><p>La messagerie e-mail fonctionne sur le site déployé (Vercel), avec la base de données et un service d’envoi configurés.</p></div>';
+  if (!ML.tpls) { mailLoad().then(render); return adminHead('Messagerie e-mail', '') + '<div class="panel"><p class="muted">Chargement…</p></div>'; }
+  const tab = q.tab || 'send', tabs = [['send', 'Envoyer'], ['tpl', 'Modèles'], ['auto', 'Envois automatiques'], ['log', 'Historique']];
+  const st = ML.status || {};
+  const head = adminHead('Messagerie e-mail', 'Modèles prêts à l’emploi, envois groupés aux membres, demandeurs d’adhésion et titulaires de comptes, envois automatiques et invitations.') +
+    (st.ready ? `<div class="panel" style="background:#EEF7F0;border-color:#BFE0C8;padding:10px 14px"><span class="small">Envoi configuré · ${esc(st.via)} · expéditeur ${esc(st.from)}</span></div>` :
+      `<div class="panel" style="background:#FDEFE9;border-color:#F3D9CC"><b>Envoi d’e-mails non configuré.</b><p class="small mb0">Ajoutez dans Vercel → Settings → Environment Variables les mêmes variables que pour le congrès : <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>, <code>MAIL_FROM</code> (ou <code>RESEND_API_KEY</code> + <code>MAIL_FROM</code>), puis redéployez. En attendant, les invitations donnent un lien à copier ou à envoyer par WhatsApp.</p></div>`) +
+    `<div class="seg mb">${tabs.map(([k, l]) => `<a href="#/admin/mailing?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+  if (tab === 'tpl') return head + `<div class="panel"><div class="flex between"><h3>Modèles de messages</h3><button class="btn btn-sm btn-primary" data-act="ml-tpl-edit" data-id="">+ Nouveau modèle</button></div>
+    <table class="t"><thead><tr><th>Modèle</th><th>Public</th><th>Objet</th><th>Automatique</th><th></th></tr></thead><tbody>${ML.tpls.map(t => `<tr><td><b>${esc(t.name)}</b>${t.builtin ? '' : ' <span class="chip grey">perso</span>'}</td><td class="small">${esc((MAIL_AUD.find(a => a[0] === t.audience) || [, t.audience])[1])}</td><td class="small">${esc(t.subject)}</td><td>${t.auto ? (t.autoOn !== false ? '<span class="chip ok">Activé</span>' : '<span class="chip grey">Désactivé</span>') : '<span class="xs muted">manuel</span>'}</td>
+      <td class="actions"><button class="btn btn-sm btn-outline" data-act="ml-tpl-edit" data-id="${t.id}">Modifier</button><button class="btn btn-sm btn-ghost" data-act="ml-use" data-id="${t.id}">Utiliser</button></td></tr>`).join('')}</tbody></table>
+    <p class="small muted">Variables utilisables dans l’objet et le message : ${MAIL_VARS.map(v => `<code>{{${v[0]}}}</code>`).join(' ')}</p></div>`;
+  if (tab === 'auto') { const autos = ML.tpls.filter(t => t.auto); const when = { signup: 'à la création d’un compte', adh_envoyee: 'à l’envoi d’une demande d’adhésion', adh_attente_paiement: 'quand l’équipe demande le paiement', adh_paiement_verif: 'quand le paiement est déclaré / à vérifier', adh_validee: 'à la validation de l’adhésion', adh_refusee: 'au refus d’une demande', invite: 'quand l’équipe crée un compte (invitation)', reset: 'sur « Mot de passe oublié »', reg_created: 'à l’inscription à une formation', reg_paid: 'quand le paiement d’une formation est validé' };
+    return head + `<div class="panel"><h3>Envois automatiques</h3><p class="small muted">Chaque message part une seule fois par personne et par étape. Désactivez un envoi pour le gérer à la main.</p>
+    <table class="t"><thead><tr><th>Déclencheur</th><th>Modèle</th><th>État</th><th></th></tr></thead><tbody>${autos.map(t => `<tr><td>${esc(when[t.auto] || t.auto)}</td><td>${esc(t.name)}</td><td><label class="check mb0"><input type="checkbox" data-act-change="ml-auto" data-id="${t.id}" ${t.autoOn !== false ? 'checked' : ''}> ${t.autoOn !== false ? 'Activé' : 'Désactivé'}</label></td><td class="actions"><button class="btn btn-sm btn-ghost" data-act="ml-tpl-edit" data-id="${t.id}">Modifier le texte</button></td></tr>`).join('')}</tbody></table></div>`; }
+  if (tab === 'log') { if (!ML.log) { srv('ascoMailLog').then(l => { ML.log = l; render(); }).catch(e => toast(e.message, 'err')); return head + '<div class="panel muted">Chargement…</div>'; }
+    return head + `<div class="panel"><div class="flex between"><h3>Historique des envois</h3><button class="btn btn-sm btn-ghost" data-act="ml-log-refresh">Actualiser</button></div><table class="t"><thead><tr><th>Date</th><th>Type</th><th>Modèle / objet</th><th>Envoyés</th><th>Échecs</th></tr></thead><tbody>${ML.log.map(l => `<tr><td class="small">${esc(new Date(l.at).toLocaleString('fr-FR'))}</td><td><span class="chip ${l.kind === 'auto' ? 'sky' : l.kind === 'invitation' ? 'warn' : 'ok'}">${esc(l.kind)}</span></td><td class="small"><b>${esc(l.name || '')}</b><br>${esc(l.subject || '')}${l.by ? `<br><span class="xs muted">par ${esc(l.by)}</span>` : ''}</td><td>${l.nb || 0}${(l.to || []).length ? `<div class="xs muted">${esc((l.to || []).slice(0, 4).join(', '))}${(l.to || []).length > 4 ? '…' : ''}</div>` : ''}</td><td class="xs">${(l.fails || []).map(esc).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucun envoi.</td></tr>'}</tbody></table></div>`; }
+  // onglet Envoyer
+  const S = ML.send = ML.send || { tpl: q.tpl || 'welcome', aud: 'tous', ev: '', picked: [], subject: null, body: null };
+  if (q.tpl && q.tpl !== S.tpl) { S.tpl = q.tpl; S.subject = S.body = null; const t0 = ML.tpls.find(t => t.id === q.tpl); if (t0 && MAIL_AUD.some(a => a[0] === t0.audience)) S.aud = t0.audience; }
+  const tpl = ML.tpls.find(t => t.id === S.tpl) || ML.tpls[0]; if (S.subject == null) S.subject = tpl.subject; if (S.body == null) S.body = tpl.body;
+  const evs = Q.where('events', e => e.type !== 'congres').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const list = mailAudience(S.aud, S.ev, S.picked), all = mailAccounts().filter(a => a.u.active !== false);
+  return head + `<div class="grid2" style="grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start"><div class="panel">
+    <div class="row2"><div class="field"><label>Modèle</label><select data-act-change="ml-set" data-k="tpl">${ML.tpls.map(t => `<option value="${t.id}" ${t.id === tpl.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
+     <div class="field"><label>Destinataires</label><select data-act-change="ml-set" data-k="aud">${MAIL_AUD.map(a => `<option value="${a[0]}" ${a[0] === S.aud ? 'selected' : ''}>${a[1]}</option>`).join('')}</select></div></div>
+    ${S.aud === 'inscrits' || /formation/.test(S.body + S.subject) ? `<div class="field"><label>Formation / événement ${S.aud === 'inscrits' ? '(obligatoire)' : '(pour les variables de formation)'}</label><select data-act-change="ml-set" data-k="ev"><option value="">Choisir…</option>${evs.map(e => `<option value="${e.id}" ${e.id === S.ev ? 'selected' : ''}>${esc(L(e.title))} · ${fmtDate(e.date)}</option>`).join('')}</select></div>` : ''}
+    ${S.aud === 'selection' ? `<div class="field"><label>Choisir les personnes (${S.picked.length})</label><input type="search" placeholder="Filtrer…" data-act-input="ml-filter" style="margin-bottom:6px"><div id="ml-pick" style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${all.map(a => `<label class="check mb0" data-s="${esc((memberName(a.m) + ' ' + a.u.email).toLowerCase())}" style="display:flex"><input type="checkbox" data-act-change="ml-pick" value="${a.u.id}" ${S.picked.includes(a.u.id) ? 'checked' : ''}> ${esc(memberName(a.m) || a.u.email)} <span class="xs muted">· ${esc(a.u.email)}</span></label>`).join('')}</div></div>` : ''}
+    <div class="field"><label>Objet</label><input data-act-change="ml-set" data-k="subject" value="${esc(S.subject)}"></div>
+    <div class="field"><label>Message</label><textarea rows="14" data-act-change="ml-set" data-k="body">${esc(S.body)}</textarea><span class="hint">Les variables entre doubles accolades sont remplacées pour chaque destinataire. Modifier ici n’altère pas le modèle.</span></div>
+    <div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-act="ml-send" ${!list.length || !st.ready ? 'disabled' : ''}>Envoyer à ${list.length} destinataire(s)</button><button class="btn btn-outline" data-act="ml-test">M’envoyer un test</button><button class="btn btn-ghost" data-act="ml-preview">Aperçu</button><button class="btn btn-ghost" data-act="ml-save-tpl">Enregistrer comme modèle</button></div>
+    <p class="small muted" id="ml-prog"></p></div>
+   <div class="panel"><h3>Destinataires (${list.length})</h3><div style="max-height:520px;overflow:auto">${list.slice(0, 300).map(a => `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--line)"><b>${esc(memberName(a.m) || '—')}</b> · ${esc(a.u.email)}${a.active ? ' <span class="chip ok">membre</span>' : a.open ? ' <span class="chip warn">demande</span>' : a.invited ? ' <span class="chip sky">invité</span>' : ''}</div>`).join('') || '<p class="muted small">Aucun destinataire pour ce public.</p>'}${list.length > 300 ? `<p class="xs muted">… et ${list.length - 300} autres</p>` : ''}</div>
+    <h3 class="mt">Variables</h3><div class="xs" style="line-height:1.9">${MAIL_VARS.map(v => `<button type="button" class="chip" style="cursor:pointer;border:0" data-act="ml-var" data-v="${v[0]}" title="${esc(v[1])}">{{${v[0]}}}</button>`).join(' ')}</div></div></div>`;
+};
+function mlTplModal(id) { const t = ML.tpls.find(x => x.id === id) || { id: '', name: '', audience: 'tous', subject: '', body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\n\n\nBien cordialement,', autoOn: true };
+  openModal(id ? 'Modifier le modèle' : 'Nouveau modèle', `<form id="mtForm" data-form="ml-tpl" novalidate><input type="hidden" name="id" value="${esc(t.id)}">
+   <div class="row2"><div class="field"><label class="req">Nom du modèle</label><input name="name" required value="${esc(t.name)}"></div><div class="field"><label>Public visé</label><select name="audience">${MAIL_AUD.map(a => `<option value="${a[0]}" ${a[0] === t.audience ? 'selected' : ''}>${a[1]}</option>`).join('')}</select></div></div>
+   <div class="field"><label class="req">Objet</label><input name="subject" required value="${esc(t.subject)}"></div><div class="field"><label class="req">Message</label><textarea name="body" rows="14" required>${esc(t.body)}</textarea><span class="hint">Variables : ${MAIL_VARS.map(v => `{{${v[0]}}}`).join(' ')}</span></div>
+   ${t.auto ? `<label class="check"><input type="checkbox" name="autoOn" ${t.autoOn !== false ? 'checked' : ''}> Envoi automatique activé</label>` : ''}</form>`,
+   `${t.builtin ? `<button class="btn btn-ghost" data-act="ml-tpl-reset" data-id="${t.id}">Revenir au texte d’origine</button>` : t.id ? `<button class="btn btn-danger" data-act="ml-tpl-del" data-id="${t.id}">Supprimer</button>` : ''}<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="mtForm">${t('c.save')}</button>`, { wide: true }); }
+async function mlSend(uids, label) { const S = ML.send, tpl = ML.tpls.find(t => t.id === S.tpl), prog = $('#ml-prog'); let sent = 0, fails = [];
+  for (let i = 0; i < uids.length; i += 25) { if (prog) prog.textContent = `Envoi en cours… ${Math.min(i + 25, uids.length)} / ${uids.length}`;
+    try { const r = await srv('ascoMailSend', { tpl: tpl.id, subject: S.subject, body: S.body, uids: uids.slice(i, i + 25), eventId: S.ev || undefined, batch: label }); sent += r.sent; fails = fails.concat(r.fails || []); }
+    catch (e) { fails.push({ email: `lot ${i / 25 + 1}`, error: e.message }); if (/Trop de tentatives|non configuré/.test(e.message)) break; } }
+  ML.log = null; if (prog) prog.textContent = '';
+  openModal('Envoi terminé', `<p><b>${sent}</b> e-mail(s) envoyé(s).</p>${fails.length ? `<p class="small">${fails.length} échec(s) :</p><ul class="small">${fails.slice(0, 30).map(f => `<li>${esc(f.email || f.uid)} : ${esc(f.error)}</li>`).join('')}</ul>` : ''}`); }
+/* Envoi individuel depuis une fiche (membre, demandeur, inscrit) */
+function mlOneModal(uid) { const mb = Q.col('members').find(m => m.userId === uid) || {}, u = Q.get('users', uid) || {};
+  const go2 = () => { ML.send = { tpl: 'libre', aud: 'selection', ev: '', picked: [uid], subject: null, body: null }; go('#/admin/mailing?tab=send'); };
+  if (!ML.tpls) return mailLoad().then(() => mlOneModal(uid));
+  openModal('Écrire à ' + (memberName(mb) || u.email), `<p class="small muted">${esc(u.email || '')}</p><div class="field"><label>Modèle</label><select id="m1-tpl">${ML.tpls.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>`,
+    `<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" data-act="ml-one-go" data-id="${uid}">Préparer le message</button>`); }
+async function mlInvite(uid) { try { const r = await srv('ascoInvite', uid), mb = Q.col('members').find(m => m.userId === uid) || {}, u = Q.get('users', uid);
+    const wa = mb.whatsapp !== false && (mb.whatsappPhone || mb.phone) ? 'https://wa.me/' + String(mb.whatsappPhone || mb.phone).replace(/\D/g, '').replace(/^0/, '213') + '?text=' + encodeURIComponent(`Bonjour ${nameCase(mb.firstName)}, votre compte sur la plateforme de la Société Algérienne de Cosmétologie est prêt. Choisissez votre mot de passe ici : ${r.link}`) : '';
+    if (u) { u.invitedAt = new Date().toISOString(); }
+    openModal('Invitation', `${r.sent ? `<p>Un e-mail d’activation a été envoyé à <b>${esc(r.email)}</b>.</p>` : `<p class="err-msg" style="display:block">E-mail non envoyé : ${esc(r.error)}.</p>`}
+      <p class="small">Lien personnel d’activation (valable 14 jours) — la personne y choisit son mot de passe et peut corriger son adresse e-mail :</p><p class="code" style="word-break:break-all;font-size:.85rem">${esc(r.link)}</p>
+      <div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-outline" data-act="copy-text" data-v="${esc(r.link)}">Copier le lien</button>${wa ? `<a class="btn btn-sm btn-outline" href="${esc(wa)}" target="_blank" rel="noopener">Envoyer par WhatsApp</a>` : ''}</div>`); }
+  catch (e) { toast('Invitation impossible : ' + e.message, 'err'); } }
+/* Activation du compte / nouveau mot de passe (lien reçu par e-mail) */
+V.activate = (p) => { const tok = p.token;
+  setTimeout(async () => { const box = $('#act-info'); if (!box) return; try { const i = await srv('ascoLinkInfo', tok); box.innerHTML = `<p>${i.kind === 'reset' ? 'Choisissez un nouveau mot de passe' : 'Bienvenue' + (i.name ? ' <b>' + esc(i.name) + '</b>' : '') + ' ! Pour activer votre compte, vérifiez votre adresse e-mail et choisissez votre mot de passe'}.</p>`; const e = $('#act-e'); if (e) e.value = i.email; $('#act-form').classList.remove('hidden'); }
+    catch (e) { box.innerHTML = `<p class="err-msg" style="display:block">${esc(e.message)}</p><p class="small"><a href="#/connexion">Aller à la connexion</a> · <a href="#" data-act="forgot">Recevoir un nouveau lien</a></p>`; } }, 30);
+  return { title: 'Activer mon compte | ASCo', html: `<section class="section"><div class="container" style="max-width:480px"><div class="formbox"><div class="flex" style="margin-bottom:14px">${logoSVG()}<h1 style="font-size:1.6rem;margin:0">Mon compte ASCo</h1></div>
+    <div id="act-info"><p class="muted">Vérification du lien…</p></div>
+    <form id="act-form" class="hidden" data-form="activate" novalidate><input type="hidden" name="token" value="${esc(tok)}">
+     <div class="field"><label class="req" for="act-e">Adresse e-mail</label><input id="act-e" type="email" name="email" required autocomplete="username"></div>
+     <div class="field"><label class="req" for="act-p">Mot de passe</label><input id="act-p" type="password" name="password" required autocomplete="new-password"><span class="hint">8 caractères au moins, avec des lettres et des chiffres.</span></div>
+     <div class="field"><label class="req" for="act-p2">Confirmer le mot de passe</label><input id="act-p2" type="password" name="password2" required autocomplete="new-password"></div>
+     <p class="err-msg" id="act-err" role="alert"></p><button class="btn btn-primary" style="width:100%">Valider et me connecter</button></form></div></div></section>` }; };
 A.registrations = (q) => {
   const evs = Q.where('events', e => roleTypes().includes(e.type)).sort((a, b) => b.date.localeCompare(a.date));
   const ev = q.event ? Q.get('events', q.event) : null;
@@ -3196,6 +3289,7 @@ const ACT = {
       const status = left === 0 ? 'attente' : 'confirmee';
       const r = await API.create('registrations', { eventId: e.id, userId: u.id, status, present: false, date: TODAY(), amount, payStatus: amount ? 'non_paye' : 'gratuit', badge: e.type === 'congres' ? API.nextNumber('BDG') : undefined }, false);
       await API.notify(u.id, status === 'attente' ? `Vous êtes sur liste d’attente pour « ${L(e.title)} ».` : amount ? `Votre place à « ${L(e.title)} » est réservée. Réglez ${money(amount)} puis déclarez votre paiement pour valider l’inscription.` : `Votre inscription à « ${L(e.title)} » est confirmée.`, '#/espace/inscriptions');
+      if (SERVER && status !== 'attente') SYNC.flush().then(() => mailEvent('reg_created', r.id));
       render(); if (amount && status !== 'attente') regPayModal(r); else toast(status === 'attente' ? 'Inscription en liste d’attente.' : 'Inscription confirmée.', 'ok');
     };
     if (amount) confirmBox(`Inscription à « ${L(e.title)} ». Montant : ${money(amount)}${member ? ' (tarif membre)' : ''}. Votre place est réservée dès maintenant ; l’inscription est validée après réception et vérification du paiement.`, doIt, 'Réserver et payer', false);
@@ -3284,6 +3378,24 @@ const ACT = {
   // ---- Inscriptions / certificats / paiements
   'tr-group': el => trGroup(el.dataset.nm, true, (el.dataset.l || 'en,ar').split(',')),
   'tr-google': el => trOpenGoogle(el.dataset.nm, el.dataset.l || 'en'),
+  'forgot': (el, ev) => { if (ev) ev.preventDefault(); openModal('Mot de passe oublié', `<form id="fgForm" data-form="forgot" novalidate><p class="small">Indiquez l’adresse e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.</p><div class="field"><label class="req">E-mail</label><input type="email" name="email" required value="${esc(($('#l-e') || {}).value || '')}"></div></form>`, `<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="fgForm">Envoyer le lien</button>`); },
+  'ml-tpl-edit': el => mlTplModal(el.dataset.id),
+  'ml-use': el => { ML.send = null; go('#/admin/mailing?tab=send&tpl=' + el.dataset.id); },
+  'ml-tpl-reset': el => confirmBox('Revenir au texte d’origine de ce modèle ?', async () => { await srv('ascoMailTplReset', el.dataset.id); await mailLoad(true); closeModal(); render(); toast('Modèle réinitialisé.', 'ok'); }, 'Réinitialiser', false),
+  'ml-tpl-del': el => confirmBox('Supprimer ce modèle ?', async () => { const t = ML.tpls.find(x => x.id === el.dataset.id); await srv('ascoMailTplSave', { ...t, deleted: true }); await mailLoad(true); closeModal(); render(); }, 'Supprimer'),
+  'ml-log-refresh': () => { ML.log = null; render(); },
+  'ml-var': el => { const ta = document.querySelector('textarea[data-k="body"]'); if (!ta) return; const v = '{{' + el.dataset.v + '}}', a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + v + ta.value.slice(ta.selectionEnd ?? a); ML.send.body = ta.value; ta.focus(); ta.selectionStart = ta.selectionEnd = a + v.length; },
+  'ml-preview': async () => { const S = ML.send, list = mailAudience(S.aud, S.ev, S.picked); try { const r = await srv('ascoMailPreview', { tpl: S.tpl, subject: S.subject, body: S.body, uid: (list[0] || {}).u ? list[0].u.id : (Auth.user() || {}).id, eventId: S.ev || undefined });
+    openModal('Aperçu' + (list[0] ? ' — ' + (memberName(list[0].m) || list[0].u.email) : ''), `<p class="small"><b>Objet :</b> ${esc(r.subject)}</p><iframe sandbox="" style="width:100%;height:520px;border:1px solid var(--line);border-radius:8px" srcdoc="${esc(r.html)}"></iframe>`, '', { wide: true }); } catch (e) { toast(e.message, 'err'); } },
+  'ml-test': async () => { const me = Auth.user(); const mine = Q.col('members').find(m => m.userId === me.id); if (!me || me.id === 'u-root' || !mine) return toast('Le test part vers votre propre compte membre : connectez-vous avec un compte nominatif (pas « admin »).', 'err');
+    try { const S = ML.send, r = await srv('ascoMailSend', { tpl: S.tpl, subject: '[TEST] ' + S.subject, body: S.body, uids: [me.id], eventId: S.ev || undefined, batch: 'test' }); toast(r.sent ? 'Test envoyé à ' + me.email : 'Échec : ' + ((r.fails[0] || {}).error || ''), r.sent ? 'ok' : 'err'); } catch (e) { toast(e.message, 'err'); } },
+  'ml-send': () => { const S = ML.send, list = mailAudience(S.aud, S.ev, S.picked); if (S.aud === 'inscrits' && !S.ev) return toast('Choisissez la formation.', 'err'); if (!S.subject.trim() || !S.body.trim()) return toast('Objet et message obligatoires.', 'err');
+    confirmBox(`Envoyer « ${S.subject} » à ${list.length} destinataire(s) ?`, () => mlSend(list.map(a => a.u.id), (MAIL_AUD.find(a => a[0] === S.aud) || [])[1]), 'Envoyer', false); },
+  'ml-save-tpl': () => { const S = ML.send; mlTplModal(''); setTimeout(() => { const f = $('#mtForm'); if (f) { f.elements.namedItem('subject').value = S.subject; f.elements.namedItem('body').value = S.body; } }, 30); },
+  'ml-one': el => mlOneModal(el.dataset.id),
+  'ml-one-go': el => { const tpl = $('#m1-tpl').value, t0 = ML.tpls.find(t => t.id === tpl); ML.send = { tpl, aud: 'selection', ev: '', picked: [el.dataset.id], subject: t0.subject, body: t0.body }; closeModal(); go('#/admin/mailing?tab=send'); },
+  'ml-invite': el => mlInvite(el.dataset.id),
+  'copy-text': el => { navigator.clipboard && navigator.clipboard.writeText(el.dataset.v).then(() => toast('Lien copié.', 'ok'), () => toast('Copie impossible : sélectionnez le lien.', 'err')); },
   'reg-add': el => regAddModal(el.dataset.id || ''),
   'reg-pay-open': el => regPayModal(Q.get('registrations', el.dataset.id)),
   'reg-pay-edit': el => regPayEdit(Q.get('registrations', el.dataset.id)),
@@ -3311,6 +3423,9 @@ function albumManager(id) {
     `<button class="btn btn-primary" data-act="photo-save" data-a="${a.id}">Enregistrer les légendes</button>`, { wide: true, noFocus: true });
 }
 const CHANGE = {
+  'ml-set': el => { const S = ML.send; S[el.dataset.k] = el.value; if (el.dataset.k === 'tpl') { const t0 = ML.tpls.find(t => t.id === el.value); S.subject = t0.subject; S.body = t0.body; if (MAIL_AUD.some(a => a[0] === t0.audience)) S.aud = t0.audience; } if (['tpl', 'aud', 'ev'].includes(el.dataset.k)) render(); },
+  'ml-pick': el => { const S = ML.send; S.picked = el.checked ? [...new Set([...S.picked, el.value])] : S.picked.filter(x => x !== el.value); const b = document.querySelector('[data-act="ml-send"]'); if (b) b.textContent = `Envoyer à ${S.picked.length} destinataire(s)`; },
+  'ml-auto': async el => { const t = ML.tpls.find(x => x.id === el.dataset.id); await srv('ascoMailTplSave', { ...t, autoOn: el.checked }); await mailLoad(true); render(); toast(el.checked ? 'Envoi automatique activé.' : 'Envoi automatique désactivé.', 'ok'); },
   'tr-auto': el => { const g = el.closest('.i18n-group'); if (g) trGroup(g.dataset.tr, false); },
   'tr-mark': el => { el.dataset.auto = '0'; el.classList.remove('tr-auto'); },
   'reg-add-calc': () => regAddCalc(),
@@ -3410,6 +3525,7 @@ const FORMS = {
       const lg = await Auth.login(email, p1); if (!lg.ok) return err.textContent = lg.msg;
     }
     await API.create('members', { userId: u.id, title: fval(f, 'title'), firstName: fval(f, 'firstName'), lastName: fval(f, 'lastName'), phone: fval(f, 'phone'), whatsapp: wa === 'oui', whatsappPhone: wa === 'oui' ? fval(f, 'phone') : fval(f, 'waPhone'), wilaya: fval(f, 'wilaya'), city: fval(f, 'wilaya'), profession: fval(f, 'profession'), institution: fval(f, 'institution'), privacy: { listed: false, fields: [] }, tags: [] }, false);
+    if (SERVER) SYNC.flush().then(() => mailEvent('signup', u.id));
     await API.notify(u.id, 'Bienvenue sur le portail de l’ASCo. Complétez votre demande d’adhésion pour accéder à tous les services.', '#/adhesion/formulaire');
     if (!SERVER) await Auth.login(email, p1); toast('Compte créé.', 'ok');
     go(fval(f, 'next') ? '#' + fval(f, 'next') : '#/adhesion/formulaire');
@@ -3440,6 +3556,7 @@ const FORMS = {
     if (attachments) patch.attachments = attachments;
     if (draftId) { const d = Q.get('memberships', draftId); patch.history = (d.history || []).concat(status === 'envoyee' ? [{ status, at: new Date().toISOString(), by: 'membre' }] : []); await API.update('memberships', draftId, patch, false); }
     else await API.create('memberships', { ...patch, attachments: patch.attachments || [], history: status === 'envoyee' ? [{ status, at: new Date().toISOString(), by: 'membre' }] : [] }, false);
+    if (status === 'envoyee' && SERVER) { await SYNC.flush(); const mid = draftId || (Q.where('memberships', x => x.userId === u.id && x.status === 'envoyee').sort((a, b) => String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')))[0] || {}).id; mailEvent('adh', mid); }
     if (status === 'envoyee') { await API.notify(u.id, 'Nous avons bien reçu votre demande d’adhésion à l’ASCo. Vous recevrez prochainement les instructions nécessaires pour finaliser votre adhésion et effectuer votre paiement.', '#/espace/adhesion'); Q.where('users', x => ['super_admin', 'admin'].includes(x.role)).forEach(a => API.notify(a.id, `Nouvelle demande d’adhésion : ${data.firstName} ${data.lastName}.`, '#/admin/requests')); toast('Demande envoyée.', 'ok'); }
     else toast('Brouillon enregistré.');
     if (status === 'envoyee') { const c = Q.get('categories', cat) || {}; go('#/espace/adhesion'); await new Promise(r => setTimeout(r, 60)); openModal('Votre demande a bien été enregistrée.', `<p class="muted">Merci pour votre demande d'adhésion à ASCo.</p><dl class="dl"><dt>Demandeur</dt><dd>${esc(data.firstName + ' ' + data.lastName)}</dd><dt>Email</dt><dd>${esc(u.email)}</dd><dt>Type d'adhésion</dt><dd>${esc(L(c.name))}</dd><dt>Montant de l'adhésion</dt><dd>${money(c.price || 0)}</dd></dl><ol class="steps mt">${ADH.confirmationSteps.map(x => `<li><div><span class="small">${esc(x)}</span></div></li>`).join('')}</ol>`, `<button class="btn btn-primary" data-act="close-modal">Compris</button>`); }
@@ -3494,12 +3611,20 @@ const FORMS = {
     closeModal(); toast('Enregistré.', 'ok'); render();
   },
   content: async f => { const o = collectFields(f, CONTENT_FIELDS); Object.assign(DB.data.pages, o); audit('modification', 'pages', '-', 'Pages institutionnelles'); DB.save(); toast('Contenus enregistrés.', 'ok'); },
+  'ml-tpl': async f => { const id = fval(f, 'id'), t = ML.tpls.find(x => x.id === id) || {}; if (!fval(f, 'name') || !fval(f, 'subject') || !fval(f, 'body')) return toast('Nom, objet et message obligatoires.', 'err');
+    const ab = f.elements.namedItem('autoOn'); await srv('ascoMailTplSave', { ...t, id, name: fval(f, 'name'), audience: fval(f, 'audience'), subject: fval(f, 'subject'), body: f.elements.namedItem('body').value, autoOn: ab ? ab.checked : t.autoOn });
+    await mailLoad(true); if (ML.send && ML.send.tpl === id) { ML.send.subject = ML.send.body = null; } closeModal(); render(); toast('Modèle enregistré.', 'ok'); },
+  forgot: async f => { const em = fval(f, 'email').toLowerCase(); if (!isEmail(em)) return toast('Adresse e-mail invalide.', 'err'); try { const r = await srv('ascoForgot', em); closeModal(); openModal('Vérifiez votre messagerie', r.mail ? `<p>Si un compte existe pour <b>${esc(em)}</b>, un e-mail contenant un lien de réinitialisation (valable 2 heures) vient d’être envoyé. Pensez à vérifier les courriers indésirables.</p>` : '<p>L’envoi d’e-mails n’est pas encore activé : contactez le secrétariat de l’ASCo pour recevoir un lien de réinitialisation.</p>'); } catch (e) { toast(e.message, 'err'); } },
+  activate: async f => { const err = $('#act-err'), p1 = fval(f, 'password'), p2 = fval(f, 'password2'), em = fval(f, 'email').toLowerCase();
+    if (!isEmail(em)) return err.textContent = 'Adresse e-mail invalide.'; if (p1.length < 8 || !/[A-Za-z]/.test(p1) || !/\d/.test(p1)) return err.textContent = 'Mot de passe : 8 caractères au moins, avec des lettres et des chiffres.'; if (p1 !== p2) return err.textContent = 'Les deux mots de passe ne correspondent pas.';
+    try { const r = await srv('ascoActivate', fval(f, 'token'), p1, em); Auth._set({ uid: r.user.id, token: r.token, exp: Date.now() + 8 * 3600e3 }); await loadServer(); toast('Compte activé : bienvenue !', 'ok'); go('#/espace'); } catch (e) { err.textContent = e.message; } },
   'reg-add': async f => { const err = $('#ra-err'), e = Q.get('events', fval(f, 'event')), uid = fval(f, 'user');
     if (!e || !uid) return err.textContent = 'Choisissez la formation et la personne.';
     if (Q.col('registrations').some(r => r.eventId === e.id && r.userId === uid && r.status !== 'annulee')) return err.textContent = 'Cette personne est déjà inscrite à cet événement.';
     const amount = +fval(f, 'amount') || 0, pay = amount ? fval(f, 'pay') : (fval(f, 'pay') === 'exonere' ? 'exonere' : 'gratuit');
     const r = await API.create('registrations', { eventId: e.id, userId: uid, status: 'confirmee', present: false, date: TODAY(), amount, payStatus: pay, payMethod: fval(f, 'method'), ...(pay === 'paye' ? { paidAt: TODAY() } : {}), addedBy: (Auth.user() || {}).id, manual: true });
     if (f.elements.namedItem('notify').checked) await API.notify(uid, `Vous avez été inscrit(e) à « ${L(e.title)} » (${fmtDate(e.date)}).${pay === 'non_paye' ? ` Montant à régler : ${money(amount)} — voir « Mes inscriptions ».` : ''}`, '#/espace/inscriptions');
+    if (SERVER && f.elements.namedItem('notify').checked) { await SYNC.flush(); mailEvent('reg_created', r.id); }
     closeModal(); toast('Participant inscrit.', 'ok'); go('#/admin/registrations?event=' + e.id); },
   'reg-paydecl': async f => { const r = Q.get('registrations', fval(f, 'id')), err = $('#rp-err'); if (!fval(f, 'method') || !fval(f, 'date')) return err.textContent = 'Indiquez le mode et la date du paiement.';
     const file = f.elements.namedItem('proof').files[0]; let proof = r.payProof || '';
@@ -3537,13 +3662,14 @@ const FORMS = {
   'member-new': async f => {
     const o = collectFields(f, [F('email', '', 'email'), ...MEMBER_FIELDS, F('categoryId', '', 'select'), F('paid', '', 'bool')]); const e = $('#mn-err');
     o.email = o.email.toLowerCase(); if (!isEmail(o.email)) return e.textContent = 'E-mail invalide.'; if (Q.col('users').some(u => u.email === o.email)) return e.textContent = 'Un compte existe déjà avec cet e-mail.'; if (!o.firstName || !o.lastName) return e.textContent = 'Prénom et nom obligatoires.';
-    const tmp = 'Asco-' + rand().slice(0, 6) + '7', salt = rand();
+    const tmp = 'Asco-' + rand().slice(0, 10) + '7', salt = rand();
     const u = await API.create('users', { email: o.email, ...(await pwdFields(tmp)), role: 'member', active: true, mustChange: true });
     { const why = await srvReject('users', u.id); if (why) { DB.data.users = DB.col('users').filter(x => x.id !== u.id); SYNC.forget('users', u.id); return e.textContent = 'Compte refusé par le serveur : ' + why + '.'; } }
     const prof = { ...o }; delete prof.email; delete prof.categoryId; delete prof.paid;
     await API.create('members', { userId: u.id, ...prof, privacy: { listed: false, fields: [] } });
     const m = await API.create('memberships', { userId: u.id, categoryId: o.categoryId, status: 'validee', type: 'nouvelle', number: API.nextNumber('ASCO'), submittedAt: new Date().toISOString(), validatedAt: TODAY(), start: TODAY(), end: addYears(TODAY(), 1), paid: false, history: [{ status: 'validee', at: new Date().toISOString(), by: Auth.user().email, note: 'Création administrative' }] });
     if (o.paid) await recordPayment(m, 'Espèces (secrétariat)', '');
+    if (SERVER) { render(); await SYNC.flush(); return mlInvite(u.id); }
     openModal('Membre créé', `<p>Le compte de <b>${esc(o.firstName + ' ' + o.lastName)}</b> est actif (n° ${esc(m.number)}).</p><p>Mot de passe temporaire à communiquer par un canal sûr :</p><p class="code" style="font-size:1.1rem">${esc(tmp)}</p>`); render();
   },
   'user-new': async f => {
@@ -3957,7 +4083,7 @@ route('/icc2027', V.icc); route('/icc-go/:k', V.iccGo);
 route('/congres', V.congresses); route('/congres/:id', V.congress);
 route('/formations', V.trainings); route('/webinaires', V.webinars);
 route('/adhesion', V.membership); route('/adhesion/entreprise', V.companyForm); route('/adhesion/formulaire', V.memberForm, { auth: 1 });
-route('/connexion', V.login); route('/inscription', V.signup);
+route('/activer/:token', V.activate); route('/connexion', V.login); route('/inscription', V.signup);
 route('/revue', V.revue); route('/revue/:id', V.revueArt); route('/actualites', V.news); route('/actualite/:id', V.article);
 route('/mediatheque', V.media); route('/album/:id', V.album);
 route('/documentation', V.docs); route('/publications', V.publications);
@@ -4027,7 +4153,7 @@ document.addEventListener('input', e => {
 });
 window.addEventListener('hashchange', render);
 /* L'équipe voit les nouvelles demandes sans recharger la page : rafraîchissement en arrière-plan au changement de page. */
-document.addEventListener('input', ev => { const el = ev.target.closest && ev.target.closest('[data-act-input="reg-add-filter"]'); if (!el) return; const q = el.value.toLowerCase().trim(); $$('#raForm select[name=user] option').forEach(o => { o.hidden = !!q && !o.dataset.s.includes(q); }); });
+document.addEventListener('input', ev => { const ml = ev.target.closest && ev.target.closest('[data-act-input="ml-filter"]'); if (ml) { const q = ml.value.toLowerCase().trim(); $$('#ml-pick label').forEach(o => { o.style.display = !q || o.dataset.s.includes(q) ? 'flex' : 'none'; }); return; } const el = ev.target.closest && ev.target.closest('[data-act-input="reg-add-filter"]'); if (!el) return; const q = el.value.toLowerCase().trim(); $$('#raForm select[name=user] option').forEach(o => { o.hidden = !!q && !o.dataset.s.includes(q); }); });
 window.addEventListener('hashchange', () => { if (SERVER && Auth.isStaff() && Date.now() - LAST_LOAD > 20000 && !SYNC.timer && !SYNC.busy) { LAST_LOAD = Date.now(); SYNC.flush().then(() => loadServer()).then(() => { if (!$('#modalRoot').innerHTML) render(); }).catch(() => null); } });
 
 function sweepMemberships() {
