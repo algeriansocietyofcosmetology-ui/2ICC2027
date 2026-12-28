@@ -249,7 +249,7 @@ async function congress(s) {
    Variables Vercel : SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM (ou RESEND_API_KEY + MAIL_FROM), MAIL_REPLY_TO (facultatif)
    ===================================================================== */
 const nodemailer = require('nodemailer');
-const KTPL = `${NS}:mailtpl`, KMLOG = `${NS}:maillog`, KAUTO = `${NS}:mailauto`, kinv = t => `${NS}:inv:${t}`;
+const KMUSER = `${NS}:mailuser`, KTPL = `${NS}:mailtpl`, KMLOG = `${NS}:maillog`, KAUTO = `${NS}:mailauto`, kinv = t => `${NS}:inv:${t}`;
 let _smtp;
 const mailReady = () => !!((process.env.RESEND_API_KEY && process.env.MAIL_FROM) || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS));
 const MAIL_ROLES = ['super_admin', 'admin'];
@@ -319,7 +319,7 @@ function mailFrame(body, ctx, S) { const c = (S && S.contact) || {}, site = ctx.
   const paras = String(body).replace(/\n{3,}/g, '\n\n').split(/\n\s*\n/).filter(p => p.trim()).map(p => '<p style="margin:0 0 12px">' + escH(p).replace(/https?:\/\/[^\s<]+/g, u => { const t = u.replace(/[.,;:!?)»]+$/, ''); return '<a href="' + t + '" style="color:#4B2A6F;font-weight:bold;word-break:break-all">' + t + '</a>' + u.slice(t.length); }).replace(/\n/g, '<br>') + '</p>').join('');
   return '<div style="background:#F6F2F8;padding:18px 8px"><div style="font-family:Arial,Helvetica,sans-serif;max-width:620px;margin:auto;background:#fff;border:1px solid #E2D3E2;border-radius:10px;overflow:hidden">' +
     '<div style="background:#2B0F3F;padding:18px 24px;border-bottom:4px solid #D9A65B"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>' + (site ? '<td width="140"><img src="' + escH(site) + '/assets/asco-logo-email.png" width="120" alt="ASCo" style="display:block"></td>' : '') +
-    '<td style="color:#fff;font-size:12px;line-height:1.5"><b style="font-size:15px">Société Algérienne de Cosmétologie</b><br><i style="color:#D9A65B">« Informer, former pour transformer »</i></td></tr></table></div>' +
+    '<td style="color:#fff;font-size:12px;line-height:1.5"><b style="font-size:15px">Société Algérienne de Cosmétologie</b><br><i style="color:#D9A65B">« Former, informer pour transformer »</i></td></tr></table></div>' +
     '<div style="padding:24px;color:#241B33;font-size:15px;line-height:1.6">' + paras + '<p style="margin:0">' + escH(SIGN) + '</p></div>' +
     '<div style="background:#F6F2F8;padding:12px 24px;color:#645D7C;font-size:12px;line-height:1.5">' + [c.email, c.phone, site ? '<a href="' + escH(site) + '" style="color:#645D7C">' + escH(site.replace(/^https?:\/\//, '')) + '</a>' : ''].filter(Boolean).join(' · ') + '</div></div></div>'; }
 async function mailSend(ctx, to, subject, body, S) {
@@ -338,11 +338,14 @@ function mailErr(e) { const m = String((e && (e.response || e.message)) || e);
   return m.slice(0, 200); }
 async function mailLog(o) { await db().lpush(KMLOG, JSON.stringify({ at: new Date().toISOString(), ...o })); await db().ltrim(KMLOG, 0, 499); }
 async function sendTplTo(ctx, D, tpl, uid, extra, by) { const u = D.users.find(x => x.id === uid); if (!u || !u.email || /@(local|exemple|example)\./.test(u.email)) throw new Error('adresse e-mail absente');
-  const v = mailVars(D, uid, ctx, extra); await mailSend(ctx, u.email, fillT(extra.subject != null ? extra.subject : tpl.subject, v), fillT(extra.body != null ? extra.body : tpl.body, v), D.settings); return u.email; }
+  const v = mailVars(D, uid, ctx, extra), subject = fillT(extra.subject != null ? extra.subject : tpl.subject, v), body = fillT(extra.body != null ? extra.body : tpl.body, v);
+  await mailSend(ctx, u.email, subject, body, D.settings); await mailRecUser(uid, { at: new Date().toISOString(), tpl: tpl.id || 'libre', name: tpl.name || '', subject, kind: extra.kind || 'manuel', by: by || '', to: u.email, body: body.slice(0, 4000) }); return u.email; }
+/* Historique par personne (30 derniers e-mails) */
+async function mailRecUser(uid, o) { try { const cur = parse(await db().hget(KMUSER, uid)) || []; cur.unshift(o); await db().hset(KMUSER, { [uid]: JSON.stringify(cur.slice(0, 30)) }); } catch (e) { console.error('mailRecUser', e.message); } }
 async function autoMail(ctx, D, key, tplId, uid, extra = {}) { if (!mailReady()) return { sent: false, reason: 'non configuré' };
   const tpl = (await mailTpls()).find(t => t.id === tplId); if (!tpl || tpl.autoOn === false) return { sent: false, reason: 'désactivé' };
   if (key && !(await db().hsetnx(KAUTO, key, new Date().toISOString()))) return { sent: false, reason: 'déjà envoyé' };
-  try { const to = await sendTplTo(ctx, D, tpl, uid, extra); await mailLog({ kind: 'auto', tpl: tpl.id, name: tpl.name, subject: fillT(tpl.subject, mailVars(D, uid, ctx, extra)), nb: 1, to: [to], fails: [] }); return { sent: true }; }
+  try { const to = await sendTplTo(ctx, D, tpl, uid, { ...extra, kind: 'auto' }); await mailLog({ kind: 'auto', tpl: tpl.id, name: tpl.name, subject: fillT(tpl.subject, mailVars(D, uid, ctx, extra)), nb: 1, to: [to], fails: [] }); return { sent: true }; }
   catch (e) { if (key) await db().hdel(KAUTO, key); await mailLog({ kind: 'auto', tpl: tpl.id, name: tpl.name, nb: 0, fails: [uid + ' : ' + mailErr(e)] }); return { sent: false, reason: mailErr(e) }; } }
 async function makeLinkToken(uid, kind, sec) { const t = crypto.randomBytes(24).toString('base64url'); await db().set(kinv(t), JSON.stringify({ uid, kind, at: Date.now() }), { ex: sec }); return t; }
 const MAIL_API = {
@@ -353,6 +356,9 @@ const MAIL_API = {
     const def = DEFAULT_TPL.find(x => x.id === id); if (def) o.auto = def.auto; else o.auto = '';
     if (t.deleted && !def) o.deleted = true; await db().hset(KTPL, { [id]: JSON.stringify(o) }); return { id }; },
   ascoMailTplReset: async (ctx, s, id) => { if (!mailStaff(s)) fail('Accès réservé.'); await db().hdel(KTPL, String(id)); return true; },
+  ascoMailByUser: async (ctx, s) => { if (!isStaff(s)) fail('Accès réservé.'); const h = hObj(await db().hgetall(KMUSER)), out = {};
+    Object.entries(h).forEach(([uid, v]) => { const a = parse(v) || []; if (a.length) out[uid] = { n: a.length, last: { at: a[0].at, subject: a[0].subject, tpl: a[0].tpl }, tpls: [...new Set(a.map(x => x.tpl))] }; }); return out; },
+  ascoMailUserLog: async (ctx, s, uid) => { if (!isStaff(s)) fail('Accès réservé.'); return parse(await db().hget(KMUSER, String(uid))) || []; },
   ascoMailLog: async (ctx, s) => { if (!mailStaff(s)) fail('Accès réservé.'); return (await db().lrange(KMLOG, 0, 199)).map(x => typeof x === 'string' ? parse(x) : x).filter(Boolean); },
   ascoMailPreview: async (ctx, s, o) => { if (!mailStaff(s)) fail('Accès réservé.'); o = o || {}; const D = await readAll(); const tpl = (await mailTpls()).find(t => t.id === o.tpl) || { subject: '', body: '' };
     const v = mailVars(D, o.uid, ctx, { eventId: o.eventId, link: o.uid ? (ctx.site || '') + '/#/activer/exemple' : '' }); const subject = fillT(o.subject != null ? o.subject : tpl.subject, v), body = fillT(o.body != null ? o.body : tpl.body, v);
@@ -361,7 +367,7 @@ const MAIL_API = {
     await rateLimit('mail:' + s.uid, 'mailsend', 60, 3600); const D = await readAll(), tpl = (await mailTpls()).find(t => t.id === o.tpl) || { id: 'libre', name: 'Message libre', subject: '', body: '' };
     if (!String(o.subject != null ? o.subject : tpl.subject).trim() || !String(o.body != null ? o.body : tpl.body).trim()) fail('Objet et message obligatoires.');
     const sent = [], fails = [];
-    for (const uid of uids) { try { sent.push(await sendTplTo(ctx, D, tpl, uid, { eventId: o.eventId, subject: o.subject, body: o.body })); } catch (e) { const u = D.users.find(x => x.id === uid); fails.push({ uid, email: u && u.email, error: mailErr(e) }); } }
+    for (const uid of uids) { try { sent.push(await sendTplTo(ctx, D, tpl, uid, { eventId: o.eventId, subject: o.subject, body: o.body, kind: o.batch === 'individuel' ? 'individuel' : 'groupé' }, s.email)); } catch (e) { const u = D.users.find(x => x.id === uid); fails.push({ uid, email: u && u.email, error: mailErr(e) }); } }
     await mailLog({ kind: 'manuel', tpl: tpl.id, name: tpl.name, subject: o.subject != null ? o.subject : tpl.subject, nb: sent.length, to: sent.slice(0, 60), fails: fails.map(f => (f.email || f.uid) + ' : ' + f.error), by: s.email, batch: o.batch || '' });
     return { sent: sent.length, fails }; },
   /* Envois automatiques déclenchés par le portail (dédoublonnés) */
@@ -376,12 +382,12 @@ const MAIL_API = {
   /* Invitation (compte créé par l’équipe) : lien pour choisir son mot de passe et confirmer son e-mail */
   ascoInvite: async (ctx, s, uid) => { if (!isStaff(s)) fail('Accès réservé.'); const D = await readAll(), u = D.users.find(x => x.id === uid); if (!u || u.role !== 'member') fail('Compte introuvable.');
     const t = await makeLinkToken(u.id, 'invite', 14 * 86400), link = (ctx.site || '') + '/#/activer/' + t; let sent = false, error = '';
-    if (mailReady()) { const tpl = (await mailTpls()).find(x => x.id === 'invite_account'); try { await sendTplTo(ctx, D, tpl, u.id, { link }); sent = true; await mailLog({ kind: 'invitation', tpl: 'invite_account', name: tpl.name, subject: tpl.subject, nb: 1, to: [u.email], fails: [], by: s.email }); } catch (e) { error = mailErr(e); } }
+    if (mailReady()) { const tpl = (await mailTpls()).find(x => x.id === 'invite_account'); try { await sendTplTo(ctx, D, tpl, u.id, { link, kind: 'invitation' }, s.email); sent = true; await mailLog({ kind: 'invitation', tpl: 'invite_account', name: tpl.name, subject: tpl.subject, nb: 1, to: [u.email], fails: [], by: s.email }); } catch (e) { error = mailErr(e); } }
     else error = 'envoi d’e-mails non configuré';
     u.invitedAt = new Date().toISOString(); await db().hset(kc('users'), { [u.id]: JSON.stringify(u) }); return { sent, error, link, email: u.email }; },
   ascoForgot: async (ctx, s, email) => { await rateLimit(ctx.ip, 'forgot', 6, 3600); email = String(email || '').trim().toLowerCase(); const id = email && await db().hget(KEMAIL, email);
     if (id && mailReady()) { const D = await readAll(), u = D.users.find(x => x.id === id); if (u && u.active !== false) { const t = await makeLinkToken(u.id, 'reset', 2 * 3600); const tpl = (await mailTpls()).find(x => x.id === 'reset_pwd');
-      try { await sendTplTo(ctx, D, tpl, u.id, { link: (ctx.site || '') + '/#/activer/' + t }); } catch (e) { console.error('forgot', e.message); } } }
+      try { await sendTplTo(ctx, D, tpl, u.id, { link: (ctx.site || '') + '/#/activer/' + t, kind: 'auto' }); } catch (e) { console.error('forgot', e.message); } } }
     return { ok: true, mail: mailReady() }; },
   ascoLinkInfo: async (ctx, s, t) => { await rateLimit(ctx.ip, 'link', 30, 3600); const o = parse(await db().get(kinv(String(t || '').slice(0, 80)))); if (!o) fail('Lien invalide ou expiré : demandez un nouveau lien.');
     const u = parse(await db().hget(kc('users'), o.uid)), m = (await readAll()).members.find(x => x.userId === o.uid) || {}; if (!u) fail('Compte introuvable.');

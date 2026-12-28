@@ -120,7 +120,7 @@ Le brouillon est enregistré dans la base et repris à la prochaine connexion.
 - **Signatures** : certificats signés par le Président (même signataire que les attestations du congrès, modifiable dans Paramètres avec une signature scannée facultative) et par le formateur (nom, qualité et signature scannée dans la fiche de la formation).
 
 ## Mise à jour : slogan, ajout manuel, globe, traduction automatique
-- Slogan officiel partout : « Informer, former pour transformer » (l'ancien texte est corrigé automatiquement en base à la première connexion du super admin).
+- Slogan officiel partout : « Former, informer pour transformer » (l'ancien texte est corrigé automatiquement en base à la première connexion du super admin).
 - Admin → Inscriptions → **+ Ajouter un participant** : inscrire à une formation toute personne ayant un compte (membre à jour, demandeur d'adhésion, compte simple), avec recherche, tarif membre calculé, statut de paiement et notification.
 - Globe de la page d'accueil : carte du monde en fins pointillés, Alger en doré.
 - **Traduction automatique** : dans tous les champs FR / EN / AR de l'admin, le texte français est traduit automatiquement vers l'anglais et l'arabe quand ces champs sont vides ; le bouton « Traduire depuis le français » retraduit à la demande. Les traductions restent modifiables et une correction manuelle n'est jamais écrasée automatiquement.
@@ -137,3 +137,5 @@ Accès : super admin, admin, secrétaire général, responsable communication.
 - **Personne ajoutée manuellement** : à la création d'un membre (Admin → Membres → Créer un membre), un e-mail d'activation part automatiquement ; la personne choisit son mot de passe et peut corriger son adresse e-mail (lien valable 14 jours, utilisable une fois). Le lien est aussi affiché pour être copié ou envoyé par WhatsApp. Boutons « Inviter / Relancer l'invitation » et « E-mail » dans la liste des membres.
 - **Mot de passe oublié ?** sur la page de connexion (lien valable 2 heures).
 Configuration : les mêmes variables Vercel que pour le congrès — `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (ou `RESEND_API_KEY` + `MAIL_FROM`), `MAIL_REPLY_TO` facultatif ; `SITE_URL` facultatif (adresse utilisée dans les liens, par défaut l'adresse du site).
+- Slogan unique partout : « Former, informer pour transformer » (EN : « Train, inform to transform » ; AR : « نُكوِّن، نُعلِم لنُغيِّر ») ; les anciennes formulations enregistrées en base sont corrigées automatiquement.
+- Historique des e-mails par personne : colonne « E-mails envoyés » dans Demandes d'adhésion et Membres, pastille ✉ dans Inscriptions (nombre, type : Adhésion / Compte / Formation / Message, date du dernier envoi). Un clic ouvre l'historique complet (objet, date, auteur, texte envoyé) et permet d'écrire un nouvel e-mail.
