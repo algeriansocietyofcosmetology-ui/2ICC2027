@@ -8,6 +8,11 @@
 <meta name="keywords" content="ASCo, Société Algérienne de Cosmétologie, cosmétologie Algérie, congrès cosmétologie Algérie, formation cosmétologie, cosmetic science Algeria, cosmetology Algeria">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#4B2A6F">
+<link rel="manifest" href="/asco.webmanifest">
+<link rel="apple-touch-icon" href="/assets/asco-app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ASCo">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ASCo">
@@ -598,7 +603,7 @@ table.t{width:100%;border-collapse:collapse;font-size:.875rem}
 <script>
 (function () { try {
   var q = location.search, h = location.hash || '';
-  if (/[?&](attestation|evaluation|comite|session|app)=/.test(q) || (h && h !== '#' && h.charAt(1) !== '/')) location.replace('/icc' + q + h);
+  if (/[?&](attestation|evaluation|comite|session)=/.test(q) || (h && h !== '#' && h.charAt(1) !== '/')) location.replace('/icc' + q + h);
 } catch (e) { } })();
 </script>
 <script>
@@ -2817,7 +2822,7 @@ A.members = (q) => {
      <label class="small flex" style="gap:6px">Adhésion depuis <input type="date" value="${esc(q.since || '')}" data-nav="${esc(nav('since'))}" style="width:auto;min-height:36px"></label>
      ${q.exp ? `<span class="chip warn">Expirant sous 60 jours</span> <a class="small" href="#/admin/members">Effacer</a>` : ''}</div>
     <div class="table-wrap" id="memt"><table class="t"><thead><tr><th>Membre</th><th>N°</th><th>Catégorie</th><th>Ville</th><th>Statut</th><th>Expiration</th>${SERVER ? '<th>E-mails</th>' : ''}<th></th></tr></thead><tbody>${rows.map(r => `<tr data-search="${esc((memberName(r.mb) + ' ' + r.u.email + ' ' + (r.mb.institution || '')).toLowerCase())}"><td><b>${esc(memberName(r.mb))}</b><div class="xs muted">${esc(r.u.email)}${r.u.active === false ? ' (compte suspendu)' : ''}</div></td><td class="small">${esc(r.m && r.m.number || '—')}</td><td class="small">${r.m ? esc(catName(r.m.categoryId)) : '—'}</td><td class="small">${esc(r.mb.city || '')}</td><td>${eff(r) === 'aucune' ? '<span class="chip grey">Sans adhésion</span>' : mChip(eff(r))}</td><td class="small">${r.m && r.m.end ? fmtDate(r.m.end) : '—'}</td>${SERVER ? `<td>${mlBadge(r.mb.userId)}</td>` : ''}
-     <td class="actions"><button class="btn btn-sm btn-outline" data-act="member-edit" data-id="${r.mb.id}">Fiche</button>${r.m ? `<button class="btn btn-sm btn-ghost" data-act="ms-open" data-id="${r.m.id}">Adhésion</button>` : ''}<button class="btn btn-sm btn-ghost" data-act="member-renew" data-id="${r.mb.userId}">Renouveler</button>${SERVER ? `<button class="btn btn-sm btn-ghost" data-act="ml-one" data-id="${r.mb.userId}">E-mail</button>${!r.u.lastLogin && !r.u.activatedAt ? `<button class="btn btn-sm btn-ghost" data-act="ml-invite" data-id="${r.mb.userId}" title="Envoyer le lien pour créer son mot de passe">${r.u.invitedAt ? 'Relancer l’invitation' : 'Inviter'}</button>` : ''}` : ''}<button class="btn btn-sm btn-ghost" data-act="user-toggle" data-id="${r.u.id}">${r.u.active === false ? 'Réactiver' : 'Suspendre'}</button></td></tr>`).join('')}</tbody></table></div>`;
+     <td class="actions"><button class="btn btn-sm btn-outline" data-act="member-edit" data-id="${r.mb.id}">Fiche</button>${r.m ? `<button class="btn btn-sm btn-ghost" data-act="ms-open" data-id="${r.m.id}">Adhésion</button>` : ''}<button class="btn btn-sm btn-ghost" data-act="member-renew" data-id="${r.mb.userId}">Renouveler</button>${SERVER ? `<button class="btn btn-sm btn-ghost" data-act="ml-one" data-id="${r.mb.userId}">E-mail</button>${!r.u.lastLogin && !r.u.activatedAt ? `<button class="btn btn-sm btn-ghost" data-act="ml-invite" data-id="${r.mb.userId}" title="Envoyer le lien pour créer son mot de passe">${r.u.invitedAt ? 'Relancer l’invitation' : 'Inviter'}</button>` : `<button class="btn btn-sm btn-ghost" data-act="ml-reset" data-id="${r.mb.userId}" title="Envoyer un lien pour choisir un nouveau mot de passe">🔑 Mot de passe</button>`}` : ''}<button class="btn btn-sm btn-ghost" data-act="user-toggle" data-id="${r.u.id}">${r.u.active === false ? 'Réactiver' : 'Suspendre'}</button></td></tr>`).join('')}</tbody></table></div>`;
 };
 /* Colonnes de la liste des membres : l'export et l'import utilisent les mêmes, un fichier exporté peut être réimporté. */
 const MSTAT_LABEL = k => k === 'aucune' ? 'Sans adhésion' : (M_STATUS[k] || [k])[0];
@@ -3012,7 +3017,15 @@ A.mailing = (q) => {
   const head = adminHead('Messagerie e-mail', 'Modèles prêts à l’emploi, envois groupés aux membres, demandeurs d’adhésion et titulaires de comptes, envois automatiques et invitations.') +
     (st.ready ? `<div class="panel" style="background:#EEF7F0;border-color:#BFE0C8;padding:10px 14px"><span class="small">Envoi configuré · ${esc(st.via)} · expéditeur ${esc(st.from)}</span></div>` :
       `<div class="panel" style="background:#FDEFE9;border-color:#F3D9CC"><b>Envoi d’e-mails non configuré.</b><p class="small mb0">Ajoutez dans Vercel → Settings → Environment Variables les mêmes variables que pour le congrès : <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>, <code>MAIL_FROM</code> (ou <code>RESEND_API_KEY</code> + <code>MAIL_FROM</code>), puis redéployez. En attendant, les invitations donnent un lien à copier ou à envoyer par WhatsApp.</p></div>`) +
-    `<div class="seg mb">${tabs.map(([k, l]) => `<a href="#/admin/mailing?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
+    `<details class="panel" ${st.ready ? '' : 'open'} style="padding:12px 16px"><summary style="cursor:pointer"><b>Réglage de l’envoi des e-mails</b> <span class="small muted">(mot de passe oublié, invitations, adhésions…)</span></summary>
+      <div class="small" style="margin-top:10px"><p><b>Avec la boîte Gmail de l’ASCo</b> (gratuit, environ 500 e-mails par jour) :</p><ol style="margin:0 0 10px;padding-left:20px">
+       <li>Connectez-vous à la boîte Gmail de l’ASCo, ouvrez <b>Gérer votre compte Google → Sécurité</b> et activez la <b>validation en deux étapes</b>.</li>
+       <li>Dans la même page, recherchez <b>« Mots de passe des applications »</b>, créez-en un nommé « ASCo plateforme » et copiez le code de 16 lettres affiché.</li>
+       <li>Dans Vercel → votre projet → <b>Settings → Environment Variables</b>, ajoutez : <code>SMTP_HOST</code> = <code>smtp.gmail.com</code> · <code>SMTP_PORT</code> = <code>465</code> · <code>SMTP_USER</code> = l’adresse Gmail de l’ASCo · <code>SMTP_PASS</code> = le code de 16 lettres (sans espaces) · <code>MAIL_FROM</code> = <code>ASCo &lt;adresse Gmail de l’ASCo&gt;</code>.</li>
+       <li>Onglet <b>Deployments</b> → menu « … » du dernier déploiement → <b>Redeploy</b>, puis revenez ici et faites un test ci-dessous.</li></ol>
+       <p class="xs muted">Ces variables servent aussi au congrès : si les e-mails du congrès partent déjà, elles sont en place. Pour de gros volumes, un service d’envoi comme Resend (<code>RESEND_API_KEY</code> + <code>MAIL_FROM</code>) est plus adapté.</p>
+       <div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center"><input type="email" id="ml-test-to" placeholder="Adresse de test" value="${esc((Auth.user() || {}).id === 'u-root' ? '' : (Auth.user() || {}).email || '')}" style="max-width:300px"><button class="btn btn-sm btn-outline" data-act="ml-mailtest">Envoyer un e-mail de test</button><span id="ml-test-out" class="small"></span></div></div></details>
+     <div class="seg mb">${tabs.map(([k, l]) => `<a href="#/admin/mailing?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div>`;
   if (tab === 'tpl') return head + `<div class="panel"><div class="flex between"><h3>Modèles de messages</h3><button class="btn btn-sm btn-primary" data-act="ml-tpl-edit" data-id="">+ Nouveau modèle</button></div>
     <table class="t"><thead><tr><th>Modèle</th><th>Public</th><th>Objet</th><th>Automatique</th><th></th></tr></thead><tbody>${ML.tpls.map(t => `<tr><td><b>${esc(t.name)}</b>${t.builtin ? '' : ' <span class="chip grey">perso</span>'}</td><td class="small">${esc((MAIL_AUD.find(a => a[0] === t.audience) || [, t.audience])[1])}</td><td class="small">${esc(t.subject)}</td><td>${t.auto ? (t.autoOn !== false ? '<span class="chip ok">Activé</span>' : '<span class="chip grey">Désactivé</span>') : '<span class="xs muted">manuel</span>'}</td>
       <td class="actions"><button class="btn btn-sm btn-outline" data-act="ml-tpl-edit" data-id="${t.id}">Modifier</button><button class="btn btn-sm btn-ghost" data-act="ml-use" data-id="${t.id}">Utiliser</button></td></tr>`).join('')}</tbody></table>
@@ -3079,11 +3092,11 @@ async function mlOneModal(uid, opt = {}) { const mb = Q.col('members').find(m =>
     <div id="m1-prev"></div><p class="err-msg" id="m1-err" role="alert"></p></form>`,
     `<button class="btn btn-ghost" data-act="ml-one-prev">Aperçu</button><button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="m1Form" ${ML.status && !ML.status.ready ? 'disabled title="Envoi d’e-mails non configuré dans Vercel"' : ''}>Envoyer</button>`, { wide: true });
   if (ML.status && !ML.status.ready) $('#m1-err').textContent = 'Envoi d’e-mails non configuré : ajoutez les variables SMTP (ou Resend) dans Vercel, puis redéployez.'; }
-async function mlInvite(uid) { try { const r = await srv('ascoInvite', uid); ML.byUser = null; const mb = Q.col('members').find(m => m.userId === uid) || {}, u = Q.get('users', uid);
-    const wa = mb.whatsapp !== false && (mb.whatsappPhone || mb.phone) ? 'https://wa.me/' + String(mb.whatsappPhone || mb.phone).replace(/\D/g, '').replace(/^0/, '213') + '?text=' + encodeURIComponent(`Bonjour ${nameCase(mb.firstName)}, votre compte sur la plateforme de la Société Algérienne de Cosmétologie est prêt. Choisissez votre mot de passe ici : ${r.link}`) : '';
+async function mlInvite(uid, kind) { try { const r = await srv('ascoInvite', uid, kind || ''); ML.byUser = null; const mb = Q.col('members').find(m => m.userId === uid) || {}, u = Q.get('users', uid);
+    const wa = mb.whatsapp !== false && (mb.whatsappPhone || mb.phone) ? 'https://wa.me/' + String(mb.whatsappPhone || mb.phone).replace(/\D/g, '').replace(/^0/, '213') + '?text=' + encodeURIComponent((r.reset ? `Bonjour ${nameCase(mb.firstName)}, voici le lien pour choisir un nouveau mot de passe sur la plateforme de la Société Algérienne de Cosmétologie : ${r.link}` : `Bonjour ${nameCase(mb.firstName)}, votre compte sur la plateforme de la Société Algérienne de Cosmétologie est prêt. Choisissez votre mot de passe ici : ${r.link}`)) : '';
     if (u) { u.invitedAt = new Date().toISOString(); }
-    openModal('Invitation', `${r.sent ? `<p>Un e-mail d’activation a été envoyé à <b>${esc(r.email)}</b>.</p>` : `<p class="err-msg" style="display:block">E-mail non envoyé : ${esc(r.error)}.</p>`}
-      <p class="small">Lien personnel d’activation (valable 14 jours) — la personne y choisit son mot de passe et peut corriger son adresse e-mail :</p><p class="code" style="word-break:break-all;font-size:.85rem">${esc(r.link)}</p>
+    openModal(r.reset ? 'Réinitialisation du mot de passe' : 'Invitation', `${r.sent ? `<p>Un e-mail ${r.reset ? 'de réinitialisation' : 'd’activation'} a été envoyé à <b>${esc(r.email)}</b>.</p>` : `<p class="err-msg" style="display:block">E-mail non envoyé : ${esc(r.error)}. Envoyez le lien ci-dessous par WhatsApp ou copiez-le.</p>`}
+      <p class="small">${r.reset ? 'Lien personnel de réinitialisation (valable 48 heures, utilisable une fois) — la personne y choisit un nouveau mot de passe :' : 'Lien personnel d’activation (valable 14 jours) — la personne y choisit son mot de passe et peut corriger son adresse e-mail :'}</p><p class="code" style="word-break:break-all;font-size:.85rem">${esc(r.link)}</p>
       <div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-outline" data-act="copy-text" data-v="${esc(r.link)}">Copier le lien</button>${wa ? `<a class="btn btn-sm btn-outline" href="${esc(wa)}" target="_blank" rel="noopener">Envoyer par WhatsApp</a>` : ''}</div>`); }
   catch (e) { toast('Invitation impossible : ' + e.message, 'err'); } }
 /* Activation du compte / nouveau mot de passe (lien reçu par e-mail) */
@@ -3590,6 +3603,10 @@ const ACT = {
     $('#m1-prev').innerHTML = `<p class="small"><b>Objet :</b> ${esc(r.subject)}</p><iframe sandbox="" style="width:100%;height:420px;border:1px solid var(--line);border-radius:8px" srcdoc="${esc(r.html)}"></iframe>`; } catch (e) { $('#m1-err').textContent = e.message; } },
   'ml-one-go': el => { const tpl = $('#m1-tpl').value, t0 = ML.tpls.find(t => t.id === tpl); ML.send = { tpl, aud: 'selection', ev: '', picked: [el.dataset.id], subject: t0.subject, body: t0.body }; closeModal(); go('#/admin/mailing?tab=send'); },
   'ml-invite': el => mlInvite(el.dataset.id),
+  'ml-reset': el => confirmBox('Envoyer à ce membre un lien pour choisir un nouveau mot de passe ? Son mot de passe actuel reste valable tant qu’il n’en a pas choisi un nouveau.', () => mlInvite(el.dataset.id, 'reset'), 'Envoyer le lien', false),
+  'ml-mailtest': async () => { const to = ($('#ml-test-to') || {}).value || ''; const out = $('#ml-test-out'); out.innerHTML = '<span class="muted">Envoi en cours…</span>';
+    try { const r = await srv('ascoMailTest', to); out.innerHTML = r.ok ? `<span class="chip ok">Envoyé</span> Vérifiez la boîte de réception (et les courriers indésirables) de <b>${esc(r.to)}</b>.` : `<span class="chip err">Échec</span> ${esc(r.error)}<div class="xs muted" style="margin-top:4px">${esc(r.raw || '')}</div>`; }
+    catch (e) { out.innerHTML = `<span class="chip err">Échec</span> ${esc(e.message)}`; } },
   'copy-text': el => { navigator.clipboard && navigator.clipboard.writeText(el.dataset.v).then(() => toast('Lien copié.', 'ok'), () => toast('Copie impossible : sélectionnez le lien.', 'err')); },
   'reg-add': el => regAddModal(el.dataset.id || ''),
   'reg-pay-open': el => regPayModal(Q.get('registrations', el.dataset.id)),

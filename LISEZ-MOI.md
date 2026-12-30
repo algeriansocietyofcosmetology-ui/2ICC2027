@@ -165,3 +165,8 @@ Administration → Sponsors → **Plan des stands** : vue d'ensemble (disponible
 - **Avantages échangeables** : webinaire offert 300, guide imprimé 400, -20 % sur une formation 500, formation offerte 1 200, cotisation à -50 % 1 500, congrès offert 3 000. Le membre clique « Utiliser » : les points sont déduits du solde ; l'admin accorde ou refuse (points rendus) dans « Demandes d'avantages ». Le serveur vérifie le solde.
 - Solde et niveau affichés sur la carte de membre et dans l'espace membre (historique détaillé).
 - Admin : soldes de tous les membres (export Excel/PDF), détail, ajustement manuel (+/-), configuration complète (barème, niveaux, avantages, activation) et retour à la configuration proposée.
+
+## Mot de passe oublié et réglage de l'envoi des e-mails
+- Page de connexion → « Mot de passe oublié ? » : e-mail avec un lien (2 heures, usage unique) vers la page « Choisir un nouveau mot de passe », puis connexion automatique.
+- Admin → Membres → « 🔑 Mot de passe » : envoie un lien de réinitialisation (48 heures) et l'affiche pour le copier ou l'envoyer par WhatsApp, même si l'envoi d'e-mails n'est pas configuré.
+- Admin → Messagerie e-mail → « Réglage de l'envoi des e-mails » : marche à suivre (Gmail + mot de passe d'application + variables Vercel) et bouton « Envoyer un e-mail de test » qui affiche l'erreur exacte en cas d'échec.

@@ -322,7 +322,7 @@ const DEFAULT_TPL = [
   { id: 'invite_account', name: 'Compte créé par l’ASCo — créer son mot de passe', audience: 'invites', auto: 'invite', autoOn: true, subject: 'Activez votre compte sur la plateforme de l’ASCo',
     body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nUn compte a été créé pour vous sur la plateforme de la Société Algérienne de Cosmétologie.\n\nPour l’activer, choisissez votre mot de passe (et vérifiez votre adresse e-mail) en cliquant sur ce lien, valable 14 jours :\n{{lien_activation}}\n\nVous pourrez ensuite suivre votre adhésion, vos inscriptions et vos attestations dans votre espace.\n\nBien cordialement,' },
   { id: 'reset_pwd', name: 'Mot de passe oublié', audience: 'comptes', auto: 'reset', autoOn: true, subject: 'ASCo — réinitialisation de votre mot de passe',
-    body: 'Bonjour {{prenom}},\n\nVous avez demandé à réinitialiser votre mot de passe. Choisissez-en un nouveau avec ce lien, valable 2 heures :\n{{lien_activation}}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.\n\nBien cordialement,' },
+    body: 'Bonjour {{prenom}},\n\nVous avez demandé à réinitialiser votre mot de passe. Choisissez-en un nouveau avec ce lien (valable 2 heures, ou 48 heures s’il vous a été envoyé par l’équipe de l’ASCo) :\n{{lien_activation}}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.\n\nBien cordialement,' },
   { id: 'reg_created', name: 'Formation — inscription et modalités de paiement', audience: 'inscrits', auto: 'reg_created', autoOn: true, subject: 'Inscription : {{formation}}',
     body: 'Bonjour {{titre}} {{prenom}} {{nom}},\n\nVotre inscription à « {{formation}} » ({{date_formation}}, {{lieu_formation}}) est enregistrée.\n\n{{paiement_formation}}\n\nVos inscriptions : {{lien_inscriptions}}\n\nBien cordialement,' },
   { id: 'reg_paid', name: 'Formation — paiement reçu, inscription validée', audience: 'inscrits', auto: 'reg_paid', autoOn: true, subject: 'Paiement reçu — {{formation}}',
@@ -425,11 +425,14 @@ const MAIL_API = {
       return autoMail(ctx, D, ev + ':' + refId, ev, r.userId, { regId: r.id }); }
     fail('Événement inconnu.'); },
   /* Invitation (compte créé par l’équipe) : lien pour choisir son mot de passe et confirmer son e-mail */
-  ascoInvite: async (ctx, s, uid) => { if (!isStaff(s)) fail('Accès réservé.'); const D = await readAll(), u = D.users.find(x => x.id === uid); if (!u || u.role !== 'member') fail('Compte introuvable.');
-    const t = await makeLinkToken(u.id, 'invite', 14 * 86400), link = (ctx.site || '') + '/#/activer/' + t; let sent = false, error = '';
-    if (mailReady()) { const tpl = (await mailTpls()).find(x => x.id === 'invite_account'); try { await sendTplTo(ctx, D, tpl, u.id, { link, kind: 'invitation' }, s.email); sent = true; await mailLog({ kind: 'invitation', tpl: 'invite_account', name: tpl.name, subject: tpl.subject, nb: 1, to: [u.email], fails: [], by: s.email }); } catch (e) { error = mailErr(e); } }
+  ascoInvite: async (ctx, s, uid, kind) => { if (!isStaff(s)) fail('Accès réservé.'); const D = await readAll(), u = D.users.find(x => x.id === uid); if (!u || u.role !== 'member') fail('Compte introuvable.'); const reset = kind === 'reset';
+    const t = await makeLinkToken(u.id, reset ? 'reset' : 'invite', reset ? 48 * 3600 : 14 * 86400), link = (ctx.site || '') + '/#/activer/' + t; let sent = false, error = '';
+    if (mailReady()) { const tpl = (await mailTpls()).find(x => x.id === (reset ? 'reset_pwd' : 'invite_account')); try { await sendTplTo(ctx, D, tpl, u.id, { link, kind: 'invitation' }, s.email); sent = true; await mailLog({ kind: 'invitation', tpl: 'invite_account', name: tpl.name, subject: tpl.subject, nb: 1, to: [u.email], fails: [], by: s.email }); } catch (e) { error = mailErr(e); } }
     else error = 'envoi d’e-mails non configuré';
-    u.invitedAt = new Date().toISOString(); await db().hset(kc('users'), { [u.id]: JSON.stringify(u) }); return { sent, error, link, email: u.email }; },
+    if (!reset) { u.invitedAt = new Date().toISOString(); await db().hset(kc('users'), { [u.id]: JSON.stringify(u) }); } return { sent, error, link, email: u.email, reset }; },
+  ascoMailTest: async (ctx, s, to) => { if (!mailStaff(s)) fail('Accès réservé.'); to = String(to || s.email || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) fail('Adresse e-mail invalide.');
+    try { await mailSend(ctx, to, 'Test d’envoi — plateforme ASCo', 'Bonjour,\n\nCet e-mail de test confirme que la plateforme de l’ASCo peut envoyer des messages (mot de passe oublié, invitations, adhésions, formations).\n\nEnvoyé depuis : ' + (ctx.site || '') + '\nService : ' + (process.env.RESEND_API_KEY ? 'Resend' : 'SMTP ' + (process.env.SMTP_HOST || '')), (await readAll()).settings); return { ok: true, to }; }
+    catch (e) { return { ok: false, to, error: mailErr(e), raw: String(e && (e.response || e.message) || e).slice(0, 300) }; } },
   ascoForgot: async (ctx, s, email) => { await rateLimit(ctx.ip, 'forgot', 6, 3600); email = String(email || '').trim().toLowerCase(); const id = email && await db().hget(KEMAIL, email);
     if (id && mailReady()) { const D = await readAll(), u = D.users.find(x => x.id === id); if (u && u.active !== false) { const t = await makeLinkToken(u.id, 'reset', 2 * 3600); const tpl = (await mailTpls()).find(x => x.id === 'reset_pwd');
       try { await sendTplTo(ctx, D, tpl, u.id, { link: (ctx.site || '') + '/#/activer/' + t, kind: 'auto' }); } catch (e) { console.error('forgot', e.message); } } }
