@@ -139,3 +139,22 @@ Accès : super admin, admin, secrétaire général, responsable communication.
 Configuration : les mêmes variables Vercel que pour le congrès — `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (ou `RESEND_API_KEY` + `MAIL_FROM`), `MAIL_REPLY_TO` facultatif ; `SITE_URL` facultatif (adresse utilisée dans les liens, par défaut l'adresse du site).
 - Slogan unique partout : « Former, informer pour transformer » (EN : « Train, inform to transform » ; AR : « نُكوِّن، نُعلِم لنُغيِّر ») ; les anciennes formulations enregistrées en base sont corrigées automatiquement.
 - Historique des e-mails par personne : colonne « E-mails envoyés » dans Demandes d'adhésion et Membres, pastille ✉ dans Inscriptions (nombre, type : Adhésion / Compte / Formation / Message, date du dernier envoi). Un clic ouvre l'historique complet (objet, date, auteur, texte envoyé) et permet d'écrire un nouvel e-mail.
+
+## Mise à jour du 30 décembre
+- Page d'accueil : le portail ASCo s'affiche en premier ; la rubrique du congrès vient ensuite.
+- Congrès (/icc) et soumission des résumés : bouton « ← Portail ASCo ».
+- Tableau de bord : nombre d'applications installées (et détail par appareil / ouvertures dans Admin → Notifications). Chaque appareil est compté une fois.
+- Adhésion individuelle : le membre dépose son justificatif de paiement (photo ou PDF, 3 Mo) dans Mon espace → Adhésion ; la demande passe en « Paiement à vérifier », un e-mail automatique part. L'admin voit « 📎 Paiement » juste avant « Traiter », et le justificatif dans la fenêtre Traiter.
+- Exonération (Traiter → « Exonérer ») : membre du bureau, invité d'honneur, membre actif, membre fondateur, partenaire institutionnel ou autre motif ; l'adhésion est validée sans paiement (numéro et carte).
+- Adhésion entreprise : lien de suivi personnel affiché après l'envoi du dossier (instructions de paiement + dépôt du justificatif) ; l'admin peut régénérer et envoyer ce lien (e-mail / WhatsApp), voir le justificatif et exonérer.
+- Événements : champ « Photos de l'événement » (plusieurs photos avec légendes), affichées sur la page de l'événement avec visionneuse.
+- Utilisateurs et rôles : le super admin coche/décoche la matrice des permissions ; appliqué aussi par le serveur ; bouton « Rétablir la matrice d'origine ».
+
+## Portail sponsors (/icc#sponsors) — comptes, plan des stands, contrat
+1. Le sponsor **crée son compte** (entreprise, contact, e-mail, mot de passe) puis se connecte (mot de passe oublié par e-mail).
+2. **Composition** : palier (OLEA → OPUNTIA) ou sur mesure ; il valide.
+3. **Emplacement** : plan interactif du hall et du couloir (52 stands de 3 × 2 m, fichier `assets/plan-stands.svg`). Le nombre de stands à choisir découle de la surface (6 m² par stand). Plusieurs stands doivent être reliés : côte à côte, en vis-à-vis ou en angle. Les stands déjà réservés sont grisés ; la réservation est vérifiée par le serveur (pas de double réservation).
+4. **Contrat** : le sponsor complète raison sociale, forme juridique, adresse, RC, NIF, signataire, puis télécharge le contrat PDF prérempli (numéro de contrat, palier, prestations, stands, montant en chiffres et en lettres, articles du modèle de contrat).
+Administration → Sponsors → **Plan des stands** : vue d'ensemble (disponibles, attribués, bloqués), noms des sponsors sur le plan, clic sur un stand pour l'attribuer, le libérer ou le bloquer ; tableau « stands demandés / attribués » par sponsor. Les dossiers « Confirmée », « Payée » ou « Annulée » ne sont plus modifiables par le sponsor.
+- **Choix des stands ON/OFF par sponsor** (Admin → Sponsors → Plan des stands, colonne « Choix en ligne ») : OFF par défaut pour chaque nouveau sponsor ; le sponsor voit alors « Le choix de votre stand vous sera communiqué dans les plus brefs délais » et peut déjà télécharger son contrat (emplacement « à attribuer » ou celui attribué par l'admin). ON : il choisit lui-même ses stands sur le plan.
+- **Application** : depuis le congrès aussi, c'est l'application ASCo qui s'installe (le congrès est accessible depuis son menu). **Notifications activées par défaut** : abonnement automatique si le navigateur les autorise déjà, sinon la demande d'autorisation s'affiche au premier clic (une seule fois).

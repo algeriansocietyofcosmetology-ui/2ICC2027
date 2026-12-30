@@ -29,11 +29,16 @@ const ROLEMODS = { treasurer: ['dashboard', 'finance'], secretary: ['dashboard',
   communication: ['dashboard', 'mailing', 'journal', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations'] };
 const STAFF = ['super_admin', 'admin', 'training', 'events', 'communication', 'treasurer', 'secretary'];
 const FIN_ROLES = ['super_admin', 'treasurer'];
+/* Matrice des permissions modifiable par le super admin (settings.rolePerms) ; à défaut, ROLEMODS */
+let ROLE_OVR = null;
+const roleMods = r => (ROLE_OVR && Array.isArray(ROLE_OVR[r])) ? ROLE_OVR[r] : (ROLEMODS[r] || []);
+const finRole = r => r === 'super_admin' || (ROLE_OVR && Array.isArray(ROLE_OVR[r]) ? ROLE_OVR[r].includes('finance') : FIN_ROLES.includes(r));
 function staffCan(role, col) {
-  if (col === 'finances') return FIN_ROLES.includes(role);
+  if (col === 'finances') return finRole(role);
   if (role === 'super_admin') return true;
-  if (role === 'admin') return true; // « users » contrôlé à part (comptes membres seulement)
-  return (ROLEMODS[role] || []).some(m => (MODCOLS[m] || []).includes(col));
+  if (role === 'admin' && !(ROLE_OVR && Array.isArray(ROLE_OVR.admin))) return true; // « users » contrôlé à part (comptes membres seulement)
+  if (role === 'admin' && col === 'settings') return roleMods('admin').includes('settings') || roleMods('admin').includes('content');
+  return roleMods(role).some(m => (MODCOLS[m] || []).includes(col));
 }
 
 /* Jetons signés (8 h) */
@@ -61,16 +66,18 @@ async function rateLimit(ip, bucket, max, sec) {
 /* Lecture de toute la base */
 async function readAll() {
   const p = db().pipeline(); COLS.forEach(c => p.hgetall(kc(c))); OBJS.forEach(o => p.get(ko(o)));
-  p.get(`${NS}:visits`);
+  p.get(`${NS}:visits`); p.get(`${NS}:app:installs`); p.get(`${NS}:app:launches`); p.hgetall(`${NS}:app:plat`);
   const r = await p.exec(); const D = {};
   COLS.forEach((c, i) => { D[c] = Object.values(hObj(r[i])).map(parse).filter(Boolean); });
   OBJS.forEach((o, i) => { D[o] = parse(r[COLS.length + i]) || (o === 'translations' ? { fr: {}, en: {}, ar: {} } : null); });
   if (D.settings) D.settings.visits = +r[COLS.length + OBJS.length] || 0;
+  ROLE_OVR = (D.settings && D.settings.rolePerms && typeof D.settings.rolePerms === 'object') ? D.settings.rolePerms : null;
+  if (D.settings) { const a = r.slice(COLS.length + OBJS.length + 1); D.settings.appStats = { installs: +a[0] || 0, launches: +a[1] || 0, platforms: hObj(a[2]) }; }
   return D;
 }
 const activeMember = (D, uid) => D.memberships.some(m => m.userId === uid && m.status === 'validee' && (m.end || '') >= today());
 function viewFor(D, s) {
-  if (isStaff(s)) { const o = { ...D, users: D.users.map(cleanUser) }; if (!FIN_ROLES.includes(s.role)) o.finances = []; return o; }
+  if (isStaff(s)) { const o = { ...D, users: D.users.map(cleanUser) }; if (!finRole(s.role)) o.finances = []; return o; }
   const uid = s && s.uid, mine = x => uid && x.userId === uid, act = uid && activeMember(D, uid);
   const regCount = {}; D.registrations.forEach(r => { if (r.status === 'confirmee') regCount[r.eventId] = (regCount[r.eventId] || 0) + 1; });
   const pub = x => x.published !== false;
@@ -112,7 +119,7 @@ async function applyOps(s, ops, ctx) {
           p.set(ko('settings'), JSON.stringify(D.settings)); n++; continue;
         }
         if (!isStaff(s) || !staffCan(role, c) || (c === 'meta' && role !== 'super_admin')) { no('droits'); continue; }
-        if (c === 'settings') { const cur = (D.settings || {}).counters || {}, cnt = { ...(v.counters || {}) }; Object.entries(cur).forEach(([k, x]) => { cnt[k] = Math.max(+cnt[k] || 0, +x || 0); }); v = { ...v, counters: cnt }; delete v.visits; delete v.pageviews; }
+        if (c === 'settings') { const cur = (D.settings || {}).counters || {}, cnt = { ...(v.counters || {}) }; Object.entries(cur).forEach(([k, x]) => { cnt[k] = Math.max(+cnt[k] || 0, +x || 0); }); v = { ...v, counters: cnt }; delete v.visits; delete v.pageviews; delete v.appStats; if (role !== 'super_admin') { if (D.settings && D.settings.rolePerms) v.rolePerms = D.settings.rolePerms; else delete v.rolePerms; } }
         const j = JSON.stringify(v); if (j.length > 900000) { no('trop volumineux'); continue; }
         p.set(ko(c), j); D[c] = v; n++; continue;
       }
@@ -122,8 +129,8 @@ async function applyOps(s, ops, ctx) {
       let ok = false;
       if (c === 'auditLogs') { ok = del ? ['super_admin', 'admin'].includes(role) : !ex; if (ok && v) { v.email = s ? (s.email || 'admin') : 'visiteur'; v.userId = uid || null; v.at = v.at || new Date().toISOString(); } }
       else if (c === 'companies') {
-        ok = isStaff(s) ? staffCan(role, c) : (!ex && !del && !!v);
-        if (ok && !isStaff(s)) { v.status = 'recue'; v.createdAt = new Date().toISOString(); delete v.paidAt; delete v.end; if (!Array.isArray(v.collaborators) || v.collaborators.length > 50) ok = false; }
+        ok = isStaff(s) ? staffCan(role, c) : (!ex && !del && !!v); if (ok && isStaff(s) && v && ex && ex.keyHash) v.keyHash = ex.keyHash;
+        if (ok && !isStaff(s)) { v.status = 'recue'; v.createdAt = new Date().toISOString(); delete v.paidAt; delete v.end; delete v.payProof; delete v.exempt; v.keyHash = v.accessKey ? crypto.createHash('sha256').update(String(v.accessKey)).digest('hex') : ''; delete v.accessKey; if (!Array.isArray(v.collaborators) || v.collaborators.length > 50) ok = false; }
       }
       else if (c === 'messages' || c === 'newsletter') { ok = isStaff(s) ? staffCan(role, c) : (!ex && !del); if (ok && !isStaff(s) && c === 'newsletter') { const em = String(v.email || '').toLowerCase().trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) || D.newsletter.some(x => x.email === em)) ok = false; else v.email = em; } }
       else if (c === 'users') {
@@ -227,6 +234,9 @@ async function blobPut(s, id, idx, total, part) {
   await db().set(`${kb(id)}:${idx}`, part); if (idx === total - 1) await db().set(`${kb(id)}:n`, String(total));
   return true;
 }
+async function blobStore(dataUrl) { dataUrl = String(dataUrl || ''); if (!/^data:(image\/(png|jpe?g|webp)|application\/pdf);base64,/.test(dataUrl)) fail('Justificatif : image (JPG, PNG) ou PDF uniquement.');
+  if (dataUrl.length > 4200000) fail('Justificatif trop volumineux (3 Mo maximum).'); const id = crypto.createHash('sha256').update(dataUrl).digest('hex'), size = 700000, total = Math.ceil(dataUrl.length / size);
+  for (let i = 0; i < total; i++) await db().set(`${kb(id)}:${i}`, dataUrl.slice(i * size, (i + 1) * size)); await db().set(`${kb(id)}:n`, String(total)); return '/api/asco?blob=' + id; }
 async function blobGet(id) {
   if (!/^[a-f0-9]{32,64}$/.test(String(id))) return null; const n = +(await db().get(`${kb(id)}:n`)); if (!n) return null;
   const p = db().pipeline(); for (let i = 0; i < n; i++) p.get(`${kb(id)}:${i}`); const parts = await p.exec(); if (parts.some(x => x == null)) return null;
@@ -253,7 +263,7 @@ const KMUSER = `${NS}:mailuser`, KTPL = `${NS}:mailtpl`, KMLOG = `${NS}:maillog`
 let _smtp;
 const mailReady = () => !!((process.env.RESEND_API_KEY && process.env.MAIL_FROM) || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS));
 const MAIL_ROLES = ['super_admin', 'admin'];
-const mailStaff = s => !!s && (MAIL_ROLES.includes(s.role) || (ROLEMODS[s.role] || []).includes('mailing'));
+const mailStaff = s => !!s && (s.role === 'super_admin' || (s.role === 'admin' && !(ROLE_OVR && Array.isArray(ROLE_OVR.admin))) || roleMods(s.role).includes('mailing'));
 const SIGN = 'Le Bureau de la Société Algérienne de Cosmétologie (ASCo)';
 const DEFAULT_TPL = [
   { id: 'welcome', name: 'Bienvenue — création de compte', audience: 'comptes', auto: 'signup', autoOn: true, subject: 'Bienvenue sur la plateforme de l’ASCo, {{prenom}}',
@@ -374,7 +384,7 @@ const MAIL_API = {
   ascoMailEvent: async (ctx, s, ev, refId) => { if (!s) fail('Connexion requise.'); ev = String(ev || ''); refId = String(refId || ''); await rateLimit(ctx.ip, 'mailev', 60, 3600); const D = await readAll(), staff = isStaff(s);
     if (ev === 'signup') { const u = D.users.find(x => x.id === refId); if (!u || (u.id !== s.uid && !staff)) fail('Refusé.'); return autoMail(ctx, D, 'signup:' + refId, 'welcome', refId); }
     if (ev === 'adh') { const m = D.memberships.find(x => x.id === refId); if (!m || (m.userId !== s.uid && !staff)) fail('Refusé.');
-      if (!staff && m.status !== 'envoyee') return { sent: false }; const id = 'adh_' + m.status; if (!DEFAULT_TPL.some(t => t.id === id)) return { sent: false };
+      if (!staff && !['envoyee', 'paiement_verif'].includes(m.status)) return { sent: false }; const id = 'adh_' + m.status; if (!DEFAULT_TPL.some(t => t.id === id)) return { sent: false };
       return autoMail(ctx, D, 'adh:' + refId + ':' + m.status, id, m.userId, { categoryId: m.categoryId }); }
     if (ev === 'reg_created' || ev === 'reg_paid') { const r = D.registrations.find(x => x.id === refId); if (!r || (r.userId !== s.uid && !staff)) fail('Refusé.'); if (ev === 'reg_paid' && (!staff || r.payStatus !== 'paye')) return { sent: false };
       return autoMail(ctx, D, ev + ':' + refId, ev, r.userId, { regId: r.id }); }
@@ -402,8 +412,36 @@ const MAIL_API = {
     return { token: makeToken({ uid: u.id, role: u.role, email: u.email }), user: cleanUser(u) }; }
 };
 
+const PROOF_API = {
+  /* Adhésion individuelle : le membre déclare son paiement et dépose son justificatif */
+  ascoMsProof: async (ctx, s, id, o) => { if (!s) fail('Connexion requise.'); await rateLimit(ctx.ip, 'proof', 20, 3600); o = o || {}; const D = await readAll(), m = D.memberships.find(x => x.id === String(id));
+    if (!m || m.userId !== s.uid) fail('Demande introuvable.'); if (!['envoyee', 'verification', 'attente_paiement', 'paiement_verif'].includes(m.status) && !(m.status === 'validee' && !m.paid)) fail('Cette adhésion n’attend pas de paiement.');
+    const url = o.proof ? await blobStore(o.proof) : m.payProof; if (!url) fail('Joignez le justificatif de paiement (photo ou PDF).');
+    Object.assign(m, { payProof: url, payProofName: String(o.name || 'justificatif').slice(0, 120), payMethod: String(o.method || '').slice(0, 60), payRef: String(o.ref || '').slice(0, 80), payDate: String(o.date || '').slice(0, 10), payDeclaredAt: new Date().toISOString() });
+    if (m.status !== 'validee') { m.status = 'paiement_verif'; m.history = (m.history || []).concat({ status: 'paiement_verif', at: m.payDeclaredAt, by: s.email, note: 'Justificatif de paiement déposé par le membre' }); }
+    await db().hset(kc('memberships'), { [m.id]: JSON.stringify(m) });
+    try { await autoMail(ctx, D, 'adh:' + m.id + ':paiement_verif', 'adh_paiement_verif', m.userId, { categoryId: m.categoryId }); } catch (e) { }
+    return { ok: true, membership: m }; },
+  /* Adhésion entreprise : suivi par lien personnel (clé secrète choisie à l’envoi du dossier) */
+  ascoCoInfo: async (ctx, s, id, key) => { await rateLimit(ctx.ip, 'coinfo', 40, 3600); const D = await readAll(), c = D.companies.find(x => x.id === String(id));
+    if (!c || !c.keyHash || c.keyHash !== crypto.createHash('sha256').update(String(key || '')).digest('hex')) fail('Lien de suivi invalide.');
+    const S = D.settings || {}, pay = String((S.payment || {}).instructions || ADH_PAY_DEF).replace(/\{montant\}/g, fmtDA(c.amount)).replace(/\{type\}/g, c.packName || 'Pack entreprise').replace(/\{prenom\}\s*\{nom\}|\{prenom\}|\{nom\}/g, c.name || '');
+    return { name: c.name, packName: c.packName, seats: c.seats, n: (c.collaborators || []).length, amount: c.amount, status: c.status, payProof: !!c.payProof, payDeclaredAt: c.payDeclaredAt || '', exempt: !!c.exempt, end: c.end || '', instructions: pay }; },
+  ascoCoProof: async (ctx, s, id, key, o) => { await rateLimit(ctx.ip, 'coproof', 10, 3600); o = o || {}; const c = parse(await db().hget(kc('companies'), String(id)));
+    if (!c || !c.keyHash || c.keyHash !== crypto.createHash('sha256').update(String(key || '')).digest('hex')) fail('Lien de suivi invalide.');
+    if (!['recue', 'attente', 'paiement_verif'].includes(c.status)) fail('Ce dossier n’attend pas de paiement.');
+    Object.assign(c, { payProof: await blobStore(o.proof), payProofName: String(o.name || 'justificatif').slice(0, 120), payMethod: String(o.method || '').slice(0, 60), payRef: String(o.ref || '').slice(0, 80), payDate: String(o.date || '').slice(0, 10), payDeclaredAt: new Date().toISOString(), status: 'paiement_verif' });
+    c.history = (c.history || []).concat({ status: 'paiement_verif', at: c.payDeclaredAt, by: c.email, note: 'Justificatif de paiement déposé' });
+    await db().hset(kc('companies'), { [c.id]: JSON.stringify(c) }); return { ok: true }; },
+  ascoCoLink: async (ctx, s, id) => { if (!isStaff(s) || !staffCan(s.role, 'companies')) fail('Accès réservé.'); const c = parse(await db().hget(kc('companies'), String(id))); if (!c) fail('Dossier introuvable.');
+    const key = crypto.randomBytes(18).toString('base64url'); c.keyHash = crypto.createHash('sha256').update(key).digest('hex'); await db().hset(kc('companies'), { [c.id]: JSON.stringify(c) });
+    return { link: (ctx.site || '') + '/#/entreprise/suivi/' + c.id + '/' + key, email: c.email }; },
+  /* Compteur d’installations de l’application (PWA) */
+  ascoAppEvent: async (ctx, s, kind, plat) => { await rateLimit(ctx.ip, 'appev', 10, 3600); plat = ['android', 'ios', 'windows', 'mac', 'linux', 'autre'].includes(plat) ? plat : 'autre';
+    if (kind === 'install') { await db().incr(`${NS}:app:installs`); await db().hincrby(`${NS}:app:plat`, plat, 1); } else if (kind === 'launch') await db().incr(`${NS}:app:launches`); return true; }
+};
 const PUBLIC = {
-  ...MAIL_API,
+  ...MAIL_API, ...PROOF_API,
   ascoLoad: async (ctx, s) => ({ data: viewFor(await readAll(), s), me: s ? (s.uid === 'u-root' ? ROOT : cleanUser((await readAll()).users.find(u => u.id === s.uid)) || null) : null }),
   ascoLogin: async (ctx, s, email, pwd) => {
     await rateLimit(ctx.ip, 'login', 12, 900); email = String(email || '').trim().toLowerCase();
@@ -466,7 +504,7 @@ const PUBLIC = {
     if (!title) fail('Indiquez un titre.'); if (!/^\/|^#/.test(url)) url = '/'; if (url.startsWith('#')) url = '/' + url;
     return pushSend({ title, body, url, tag: 'manual-' + Date.now() });
   },
-  ascoFinCongress: async (ctx, s) => { if (!s || !FIN_ROLES.includes(s.role)) fail('Accès réservé au trésorier.'); return require('./index.js').finList(); },
+  ascoFinCongress: async (ctx, s) => { if (!s || !finRole(s.role)) fail('Accès réservé au trésorier.'); return require('./index.js').finList(); },
   ascoVisit: async (ctx) => { await rateLimit(ctx.ip, 'visit', 20, 3600); await db().incr(`${NS}:visits`); return true; }
 };
 

@@ -408,6 +408,7 @@ table.t{width:100%;border-collapse:collapse;font-size:.875rem}
 .bm-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:#fff}.bm-item.on{border-color:#C9B8E0;background:#FCFAFE}.bm-fields{margin-top:10px}
 .bm-photo{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}.bm-photo>img{width:160px;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.bm-thumb{border:2px solid transparent;border-radius:6px;padding:0;background:none;cursor:pointer}.bm-thumb img{width:54px;height:40px;object-fit:cover;border-radius:4px;display:block}.bm-thumb.on{border-color:#4B2A6F}
 .ml-badge{border:1px solid #D9CBE6;background:#F6F1FB;color:#4B2A6F;border-radius:999px;padding:2px 9px;font-size:.78rem;font-weight:600;cursor:pointer;white-space:nowrap}.ml-badge:hover{background:#EDE3F6}
+.gal-edit{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:8px}.gal-edit figure{margin:0;position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}.gal-edit img{width:100%;height:96px;object-fit:cover;display:block}.gal-edit input{border:0;border-top:1px solid var(--line);border-radius:0;font-size:.8rem;padding:4px 6px;width:100%}.gal-edit button{position:absolute;top:4px;right:4px;background:#fff;border-radius:999px;min-height:0;padding:0 8px}
 .tr-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}.i18n-group .tr-auto{background:#F7FBFF;border-color:#BFD9EE}
 .rev-hero{padding:56px 0 44px;background:linear-gradient(170deg,#EFE9F7 0%,#EDF5FB 55%,#FAF9FC 100%)}.rev-hero h1{font-size:clamp(2.4rem,5vw,3.6rem);margin:10px 0 0}.rev-grid{display:grid;grid-template-columns:1.4fr .6fr;gap:40px;align-items:center}@media(max-width:860px){.rev-grid{grid-template-columns:1fr}}
 .rev-meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}.rev-meta span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:.82rem}
@@ -805,6 +806,8 @@ const SYNC = {
 const APP = {
   prompt: null, reg: null, pushOn: false,
   standalone: () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  plat: () => { const u = navigator.userAgent; return /android/i.test(u) ? 'android' : /iphone|ipad|ipod/i.test(u) || (/macintosh/i.test(u) && 'ontouchend' in document) ? 'ios' : /windows/i.test(u) ? 'windows' : /macintosh/i.test(u) ? 'mac' : /linux/i.test(u) ? 'linux' : 'autre'; },
+  count: () => { try { if (localStorage.getItem('asco_app_inst')) return; localStorage.setItem('asco_app_inst', new Date().toISOString()); } catch (e) { return; } if (SERVER) srv('ascoAppEvent', 'install', APP.plat()).catch(() => null); },
   ios: () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
   canPush: () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
   canInstall: () => !APP.standalone(),
@@ -812,32 +815,40 @@ const APP = {
     if (!SERVER || !('serviceWorker' in navigator)) return;
     if (!$('link[rel=manifest]')) { document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="/asco.webmanifest"><link rel="apple-touch-icon" href="/assets/asco-app/apple-touch-icon.png">'); }
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); APP.prompt = e; render(); });
-    window.addEventListener('appinstalled', () => { APP.prompt = null; toast('Application ASCo installée.', 'ok'); render(); });
+    window.addEventListener('appinstalled', () => { APP.prompt = null; APP.count(); APP.autoPush(); toast('Application ASCo installée.', 'ok'); render(); });
+    if (APP.standalone()) { APP.count(); try { if (!sessionStorage.getItem('asco_launch')) { sessionStorage.setItem('asco_launch', '1'); srv('ascoAppEvent', 'launch').catch(() => null); } } catch (e) { } }
     try { APP.reg = await navigator.serviceWorker.register('/sw.js'); } catch (e) { return; }
     try { const sub = APP.canPush() && await APP.reg.pushManager.getSubscription(); APP.pushOn = !!sub && Notification.permission === 'granted'; if (sub) srv('ascoPushSub', sub.toJSON()).catch(() => null); } catch (e) { }
-    render();
+    render(); APP.autoPush();
   },
   async install() {
     if (APP.prompt) { const pr = APP.prompt; APP.prompt = null; pr.prompt(); try { await pr.userChoice; } catch (e) { } render(); return; }
     if (APP.ios()) return openModal('Installer l’application ASCo', `<ol class="steps"><li><div><b>Ouvrez ce site dans Safari</b><span class="small muted">L’installation sur iPhone et iPad se fait depuis Safari.</span></div></li><li><div><b>Touchez le bouton Partager</b><span class="small muted">Le carré avec une flèche vers le haut, en bas de l’écran.</span></div></li><li><div><b>Choisissez « Sur l’écran d’accueil »</b><span class="small muted">Puis « Ajouter » : l’icône ASCo apparaît comme une application.</span></div></li><li><div><b>Ouvrez l’application et activez les notifications</b><span class="small muted">Sur iPhone, les notifications fonctionnent une fois l’application installée.</span></div></li></ol>`, `<button class="btn btn-primary" data-act="close-modal">Compris</button>`);
     openModal('Installer l’application ASCo', `<p>Dans le menu de votre navigateur (⋮ ou ⋯), choisissez <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b>.</p><p class="small muted">Sur ordinateur (Chrome, Edge), une icône d’installation apparaît aussi à droite de la barre d’adresse.</p>`, `<button class="btn btn-primary" data-act="close-modal">Compris</button>`);
   },
-  async toggle() {
-    if (!APP.canPush() || !APP.reg) {
+  /* Notifications activées par défaut : abonnement automatique si déjà autorisé, sinon demande d’autorisation au premier geste (une seule fois) */
+  autoPush() { if (!SERVER || !APP.canPush() || !APP.reg || APP.pushOn) return; const p = Notification.permission; if (p === 'denied') return;
+    if (p === 'granted') return APP.toggle(true);
+    let asked = null; try { asked = localStorage.getItem('asco_push_asked'); } catch (e) { } if (asked) return;
+    const go = () => { document.removeEventListener('click', go, true); try { localStorage.setItem('asco_push_asked', '1'); } catch (e) { } if (!APP.pushOn) APP.toggle(true); };
+    document.addEventListener('click', go, true); },
+  async toggle(auto) {
+    if (!APP.canPush() || !APP.reg) { if (auto) return;
       if (APP.ios() && !APP.standalone()) return APP.install();
       return toast('Votre navigateur ne permet pas les notifications. Essayez Chrome, Edge, Firefox ou l’application installée.', 'err');
     }
     try {
       const cur = await APP.reg.pushManager.getSubscription();
+      if (auto && cur && Notification.permission === 'granted') { await srv('ascoPushSub', cur.toJSON()); APP.pushOn = true; render(); return; }
       if (APP.pushOn && cur) { await srv('ascoPushUnsub', cur.endpoint).catch(() => null); await cur.unsubscribe(); APP.pushOn = false; toast('Notifications désactivées.'); render(); return; }
       const perm = await Notification.requestPermission();
-      if (perm !== 'granted') return toast('Notifications refusées. Vous pouvez les autoriser dans les réglages du navigateur pour ce site.', 'err');
+      if (perm !== 'granted') return auto ? null : toast('Notifications refusées. Vous pouvez les autoriser dans les réglages du navigateur pour ce site.', 'err');
       const { key } = await srv('ascoPushKey');
       const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - key.length % 4) % 4));
       const sub = cur || await APP.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
       await srv('ascoPushSub', sub.toJSON()); APP.pushOn = true;
       toast('Notifications activées : vous serez prévenu·e de chaque nouveauté.', 'ok'); render();
-    } catch (e) { toast('Activation impossible : ' + e.message, 'err'); }
+    } catch (e) { if (!auto) toast('Activation impossible : ' + e.message, 'err'); }
   },
   banner() {
     if (!SERVER || (APP.standalone() && APP.pushOn) || (!APP.canInstall() && (APP.pushOn || !APP.canPush()))) return '';
@@ -867,7 +878,7 @@ async function loadServer() {
   } else SYNC.take();
   if (!DB.data.translations) DB.data.translations = { fr: {}, en: {}, ar: {} };
   if (!DB.data.pages) DB.data.pages = {};
-  fixMotto(); applyICC();
+  fixMotto(); applyRolePerms(); applyICC();
 }
 /* Slogan officiel : « Former, informer pour transformer » — remplace partout les anciennes formulations encore en base (réglages et pages). */
 const MOTTO = { fr: 'Former, informer pour transformer', en: 'Train, inform to transform', ar: 'نُكوِّن، نُعلِم لنُغيِّر' };
@@ -931,6 +942,8 @@ const ROLES = {
   communication: { label: 'Responsable communication', perms: ['dashboard', 'mailing', 'journal', 'news', 'videos', 'albums', 'publications', 'partners', 'content', 'board', 'newsletter', 'messages', 'notifications', 'translations', 'techdoc'] },
   member: { label: 'Membre', perms: [] }
 };
+const ROLES_DEF = JSON.parse(JSON.stringify(ROLES));
+function applyRolePerms() { const o = (DB.data && DB.data.settings && DB.data.settings.rolePerms) || null; Object.keys(ROLES).forEach(k => { if (k === 'super_admin' || k === 'member') return; ROLES[k].perms = o && Array.isArray(o[k]) ? o[k].slice() : ROLES_DEF[k].perms.slice(); }); }
 async function pwdFields(p) { if (SERVER) return { _pwd: p }; const salt = rand(); return { salt, hash: await hashPwd(p, salt) }; }
 async function srvReject(c, id) { if (!SERVER) return null; const r = await SYNC.flush(); const x = r.rejected.find(z => z.c === c && z.id === id); return x ? x.reason : null; }
 async function hashPwd(pwd, salt) {
@@ -1741,6 +1754,8 @@ function progTable(prog) {
 function galleryGrid(photos, albumId) {
   return `<div class="masonry">${photos.map((p, i) => `<figure data-act="lightbox" data-album="${albumId}" data-i="${i}"><img src="${esc(p.src || art(p.art, p.h || 500))}" alt="${esc(p.caption || '')}" loading="lazy">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`;
 }
+function galRedraw(k) { const h = document.querySelector(`input[type=hidden][name="${k}"]`), box = document.querySelector(`[data-gal="${k}"]`); if (!h || !box) return; const a = JSON.parse(h.value || '[]');
+  box.innerHTML = a.map((p, i) => `<figure><img src="${esc(p.src)}" alt=""><input type="text" placeholder="Légende" value="${esc(p.caption || '')}" data-act-change="gal-cap" data-k="${k}" data-i="${i}"><button type="button" class="btn btn-sm btn-ghost" data-act="gal-del" data-k="${k}" data-i="${i}" aria-label="Retirer">×</button></figure>`).join(''); }
 function liveSearch(placeholder, target) { return `<input type="search" placeholder="${esc(placeholder)}" data-live="${target}" aria-label="${esc(placeholder)}">`; }
 
 /* =====================================================================
@@ -1757,7 +1772,7 @@ V.home = () => {
   const cats = Q.where('categories', c => c.active !== false).sort((a, b) => a.order - b.order);
   return {
     title: s.seo.title, desc: s.seo.description,
-    html: `${ICC.home !== false ? iccHero(false) : ''}${APP.banner()}
+    html: `${APP.banner()}
   <section class="hero"><div class="container hero-grid">
     <div>
       <div class="kick">${logoSVG()}<span>ASCo</span></div>
@@ -1769,6 +1784,7 @@ V.home = () => {
     <figure class="plate" dir="ltr" lang="fr">${heroArt()}<figcaption>Fig. 1. Coupe schématique de la peau, terrain commun de la formulation, de l’évaluation et de la sécurité cosmétiques.</figcaption></figure>
   </div></section>
   <section class="section tight"><div class="container"><div class="next-strip">${cell(t('h.next_congress'), nc)}${cell(t('h.next_training'), nt)}${cell(t('h.next_webinar'), nw)}</div></div></section>
+  ${ICC.home !== false ? iccHero(false) : ''}
   <section class="section tight"><div class="container"><h2 class="sr">${t('h.figures')}</h2><div class="figures">${s.stats.map(x => `<div class="figure"><b>${esc(x.value)}</b><span>${esc(L(x.label))}</span></div>`).join('')}</div></div></section>
   <section class="section"><div class="container">
     <div class="sec-head"><div><h2>${t('h.latest_news')}</h2></div><a class="btn btn-ghost" href="#/actualites">${t('c.see_all')}</a></div>
@@ -1888,6 +1904,7 @@ V.event = (p) => {
     ${e.biblio && evStatus(e) === 'past' ? `<h2 class="mt">${t('c.biblio')}</h2><div class="prose">${nl2p(e.biblio)}</div>` : ''}
     ${x.docs.length ? `<h2 class="mt">${t('c.documents')}</h2>${docTable(x.docs)}` : ''}
     ${x.vids.length ? `<h2 class="mt">${t('c.videos')}</h2><div class="grid g2">${x.vids.map(videoCard).join('')}</div>` : ''}
+    ${(e.photos || []).length ? `<h2 class="mt">Photos</h2>${galleryGrid(e.photos, 'ev:' + e.id)}` : ''}
     ${x.albums.length ? `<h2 class="mt">${t('c.gallery')}</h2>${galleryGrid(x.albums[0].photos.slice(0, 6), x.albums[0].id)}<p><a href="#/album/${x.albums[0].id}">${t('c.see_all')}</a></p>` : ''}
     ${x.partners.length ? `<h2 class="mt">${t('c.partners')}</h2><div class="logos">${x.partners.map(partnerTile).join('')}</div>` : ''}
     <div class="mt">${shareBar(L(e.title))}</div>
@@ -2053,6 +2070,7 @@ V.companyForm = () => {
   if (CFORM.done) { const d = CFORM.done; CFORM = null; return { title: 'Adhésion entreprise | ASCo', html: pageHead('Votre demande a bien été enregistrée.', '', [[t('nav.membership'), '#/adhesion'], ['Adhésion entreprise']]) + `<section class="section"><div class="container narrow"><div class="formbox">
     <p class="muted">${esc(d.name)} — ${esc(d.packName)}, ${d.n} collaborateur${d.n > 1 ? 's' : ''} sur ${d.seats}.</p>
     <dl class="dl"><dt>Responsable</dt><dd>${esc(d.contactName)}</dd><dt>Email de contact</dt><dd>${esc(d.email)}</dd><dt>Montant de l'adhésion collective</dt><dd>${money(d.amount)}</dd></dl>
+    ${SERVER && d.track ? `<div class="panel mt" style="border-color:#C9B8E0"><h3 style="margin-top:0">Votre lien de suivi personnel</h3><p class="small">Conservez ce lien : il vous permet de consulter les instructions de paiement, de <b>déposer votre justificatif de paiement</b> et de suivre l’activation du pack.</p><p class="code" style="word-break:break-all;font-size:.85rem">${esc(d.track)}</p><div class="flex" style="gap:8px"><button class="btn btn-sm btn-outline" data-act="copy-text" data-v="${esc(d.track)}">Copier le lien</button><a class="btn btn-sm btn-primary" href="${esc(d.track)}">Ouvrir le suivi</a></div></div>` : ''}
     <ol class="steps mt"><li><div><span class="small">Votre demande a été transmise à l'équipe ASCo.</span></div></li><li><div><span class="small">Vous recevrez un email contenant les instructions nécessaires pour finaliser l'adhésion collective et effectuer le paiement.</span></div></li><li><div><span class="small">Après vérification du règlement, chaque collaborateur sera activé et recevra son numéro d'adhérent.</span></div></li></ol>
     <a class="btn btn-primary mt" href="#/">Retour à l'accueil</a></div></div></section>` }; }
   const S = CFORM, pack = packs.find(x => x.id === S.packId) || packs[0] || { seats: 0, price: 0, name: '' }, cv = k => esc(S.c[k] || '');
@@ -2090,7 +2108,7 @@ function cfCollect() {
   const pk = f.querySelector('input[name=packId]:checked'); if (pk) CFORM.packId = pk.value;
   CFORM.rows = $$('[data-row]', f).map(div => { const r = {}; $$('[data-f]', div).forEach(i => r[i.dataset.f] = i.value.trim()); r.interests = $$('[data-int]:checked', div).map(c => c.value); return r; });
 }
-const C_STATUS = { recue: ['Demande reçue', 'sky'], attente: ['En attente de paiement', 'warn'], active: ['Pack activé', 'ok'], annulee: ['Annulée', 'grey'] };
+const C_STATUS = { recue: ['Demande reçue', 'sky'], attente: ['En attente de paiement', 'warn'], paiement_verif: ['Paiement à vérifier', 'sky'], active: ['Pack activé', 'ok'], annulee: ['Annulée', 'grey'] };
 function adminCompanies() {
   const rows = Q.col('companies').slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   EXPORTS.companies = { rows, name: 'Adhésions entreprises', cols: [['Entreprise', r => r.name], ['Secteur', r => r.sector], ['Responsable', r => r.contactName], ['E-mail', r => r.email], ['Téléphone', r => r.phone], ['Wilaya', r => r.wilaya], ['Pack', r => r.packName], ['Places', r => r.seats], ['Collaborateurs', r => (r.collaborators || []).length], ['Montant', r => r.amount], ['Statut', r => (C_STATUS[r.status] || [r.status])[0]], ['Demande', r => (r.createdAt || '').slice(0, 10)]] };
@@ -2101,10 +2119,11 @@ function coOpen(id) {
   const r = Q.get('companies', id); if (!r) return;
   const body = `<dl class="dl"><dt>Secteur</dt><dd>${esc(r.sector || '')}</dd><dt>Responsable</dt><dd>${esc(r.contactName || '')}${r.contactRole ? ' — ' + esc(r.contactRole) : ''}</dd><dt>Email</dt><dd>${esc(r.email || '')}</dd><dt>Téléphone</dt><dd>${esc(r.phone || '')}</dd><dt>Wilaya</dt><dd>${esc(r.wilaya || '')}</dd>
     <dt>Pack</dt><dd>${esc(r.packName || '')} (${r.seats || 0} places)</dd><dt>Montant</dt><dd>${money(r.amount || 0)}</dd><dt>Statut</dt><dd>${esc((C_STATUS[r.status] || [r.status])[0])}</dd><dt>Places libres</dt><dd>${Math.max(0, (r.seats || 0) - (r.collaborators || []).length)}</dd></dl>
+    <h4 style="font-family:var(--sans);font-size:.9rem;margin-top:14px">Paiement</h4>${r.exempt ? `<p class="small"><span class="chip ok">Exonéré</span> ${esc(r.exemptReason || '')}</p>` : r.payProof ? `<div class="flex small" style="gap:10px;flex-wrap:wrap"><span class="chip sky">Justificatif reçu</span><span>${fmtDate(String(r.payDeclaredAt || '').slice(0, 10))}${r.payMethod ? ' · ' + esc(r.payMethod) : ''}${r.payRef ? ' · réf. ' + esc(r.payRef) : ''}</span>${proofLink(r.payProof)}</div>` : '<p class="small muted">Aucun justificatif déposé. Envoyez le « Lien de suivi » à l’entreprise pour qu’elle le dépose.</p>'}
     <h4 style="font-family:var(--sans);font-size:.9rem;margin-top:14px">Collaborateurs</h4><div class="table-wrap"><table class="t"><thead><tr><th>Nom</th><th>Email</th><th>Téléphone</th><th>Profession</th><th>Fonction</th></tr></thead><tbody>${(r.collaborators || []).map(x => `<tr><td>${esc(x.lastName + ' ' + x.firstName)}</td><td>${esc(x.email)}</td><td>${esc(x.phone || '')}</td><td>${esc(x.profession || '')}</td><td>${esc(x.fonction || '')}</td></tr>`).join('')}</tbody></table></div>
     ${r.status === 'recue' ? `<div class="panel mt" style="background:var(--bg)"><h3>Instructions de paiement à transmettre</h3><pre style="white-space:pre-wrap;font:inherit;margin:0">${esc(String(Q.settings().payment.instructions || ADH.paymentInstructions).replace(/\{montant\}/g, money(r.amount || 0)).replace(/\{type\}/g, r.packName || '').replace(/\{prenom\}/g, r.contactName || '').replace(/\{nom\}/g, r.name || ''))}</pre></div>` : ''}
     <div class="row2 mt"><div class="field"><label for="co-mode">Mode de paiement</label><select id="co-mode">${(Q.settings().payment.methods || ADH.payModes).map(x => `<option>${esc(x)}</option>`).join('')}</select></div><div class="field"><label for="co-ref">Référence</label><input id="co-ref" placeholder="N° de virement, bordereau…"></div></div>`;
-  const foot = `${r.status === 'recue' ? `<button class="btn btn-outline" data-act="co-set" data-id="${r.id}" data-s="attente">Instructions envoyées</button>` : ''}${['recue', 'attente'].includes(r.status) ? `<button class="btn btn-primary" data-act="co-set" data-id="${r.id}" data-s="active">Confirmer le paiement du pack</button>` : ''}${r.status !== 'annulee' ? `<button class="btn btn-danger" data-act="co-set" data-id="${r.id}" data-s="annulee">Annuler le dossier</button>` : ''}<button class="btn btn-ghost" data-act="co-csv" data-id="${r.id}">Exporter les collaborateurs</button>`;
+  const foot = `${r.status === 'recue' ? `<button class="btn btn-outline" data-act="co-set" data-id="${r.id}" data-s="attente">Instructions envoyées</button>` : ''}${['recue', 'attente', 'paiement_verif'].includes(r.status) ? `<button class="btn btn-outline" data-act="co-exempt" data-id="${r.id}">Exonérer</button><button class="btn btn-primary" data-act="co-set" data-id="${r.id}" data-s="active">Confirmer le paiement du pack</button>` : ''}${SERVER && r.status !== 'annulee' ? `<button class="btn btn-ghost" data-act="co-link" data-id="${r.id}">Lien de suivi</button>` : ''}${r.status !== 'annulee' ? `<button class="btn btn-danger" data-act="co-set" data-id="${r.id}" data-s="annulee">Annuler le dossier</button>` : ''}<button class="btn btn-ghost" data-act="co-csv" data-id="${r.id}">Exporter les collaborateurs</button>`;
   openModal(esc(r.name), body, foot, { wide: true, noFocus: true });
 }
 V.memberForm = (p, q) => {
@@ -2461,6 +2480,8 @@ V.space = (p) => {
       c = `${ms ? `<div class="panel"><div class="status-line"><div><span>${t('c.status')}</span>${mChip(expired ? 'expiree' : ms.status)}</div><div><span>Catégorie</span><b>${esc(catName(ms.categoryId))}</b></div>${ms.number ? `<div><span>N° de membre</span><b>${esc(ms.number)}</b></div>` : ''}${ms.end ? `<div><span>${t('a.active_until')}</span><b>${fmtDate(ms.end)}</b></div>` : ''}<div><span>Paiement</span><b>${ms.paid ? 'Réglé' : Q.settings().payment.required ? 'En attente' : 'Non requis'}</b></div></div>
         ${ms.status === 'refusee' && ms.reason ? `<p class="small mt"><b>Motif :</b> ${esc(ms.reason)}</p>` : ''}
         ${ms.status === 'attente_paiement' ? `<div class="panel mt" style="background:#FDEFE9;border-color:#F3D9CC"><h3>Finaliser votre adhésion : instructions de paiement</h3><pre style="white-space:pre-wrap;font:inherit;margin:0">${esc(payInstructions(ms))}</pre></div>` : ''}
+        ${!ms.exempt && (['envoyee', 'verification', 'attente_paiement', 'paiement_verif'].includes(ms.status) || (ms.status === 'validee' && !ms.paid)) ? msProofBox(ms) : ''}
+        ${ms.exempt ? `<p class="small mt"><span class="chip ok">Exonéré(e) de cotisation</span> ${esc(ms.exemptReason || '')}</p>` : ''}
         ${ms.status === 'validee' && !ms.paid && Q.settings().payment.required ? `<p class="small mt">Réglez votre cotisation de ${money((Q.get('categories', ms.categoryId) || {}).price)} par : ${esc(Q.settings().payment.methods.join(', '))}. Le paiement en ligne sera activé ultérieurement.</p>` : ''}
         <div class="flex mt">${ms.status === 'brouillon' ? `<a class="btn btn-primary" href="#/adhesion/formulaire">Reprendre mon brouillon</a>` : ''}${canRenew || expired || ms.status === 'refusee' ? `<a class="btn btn-primary" href="#/adhesion/formulaire">${expired || canRenew ? 'Renouveler mon adhésion' : 'Déposer une nouvelle demande'}</a>` : ''}${cardAvailable(ms) ? `<a class="btn btn-outline" href="#/espace/carte">${t('a.view_card')}</a>` : ''}</div></div>`
         : `<div class="empty">Vous n’avez pas encore déposé de demande d’adhésion.<div class="mt"><a class="btn btn-primary" href="#/adhesion/formulaire">${t('c.become')}</a></div></div>`}
@@ -2533,7 +2554,7 @@ const SCHEMAS = {
       F('place', 'Lieu', 'text'), F('online', 'Visioconférence', 'bool'),
       F('link', 'Lien de connexion (visible des seuls inscrits)', 'url', { show: isT('webinar', 'formation', 'conference') }),
       F('replay', 'Lien du replay (YouTube ou Vimeo)', 'url', { show: isT('webinar', 'conference') }),
-      F('duration', 'Durée', 'text', { show: isT('formation', 'workshop'), half: 1 }), F('trainer', 'Formateur / intervenant (signe le certificat)', 'text', { show: isT('formation', 'workshop', 'webinar'), half: 1 }), F('trainerRole', 'Qualité du formateur', 'text', { show: isT('formation', 'workshop', 'webinar'), half: 1, ph: 'Maître de conférences, Faculté de pharmacie' }), F('trainerSign', 'Signature scannée du formateur (PNG)', 'image', { show: isT('formation', 'workshop', 'webinar') }),
+      F('duration', 'Durée', 'text', { show: isT('formation', 'workshop'), half: 1 }), F('trainer', 'Formateur / intervenant (signe le certificat)', 'text', { show: isT('formation', 'workshop', 'webinar'), half: 1 }), F('trainerRole', 'Qualité du formateur', 'text', { show: isT('formation', 'workshop', 'webinar'), half: 1, ph: 'Maître de conférences, Faculté de pharmacie' }), F('trainerSign', 'Signature scannée du formateur (PNG)', 'image', { show: isT('formation', 'workshop', 'webinar') }), F('photos', 'Photos de l’événement', 'gallery'),
       F('audience', 'Public cible', 'text', { show: isT('formation', 'workshop', 'webinar') }), F('prereq', 'Prérequis', 'text', { show: isT('formation', 'workshop') }),
       F('objectives', 'Objectifs (un par ligne)', 'textarea', { show: isT('formation', 'workshop', 'journee') }),
       F('seats', 'Nombre de places', 'number', { half: 1 }), F('participants', 'Participants (affiché après l’événement)', 'number', { half: 1 }),
@@ -2625,6 +2646,7 @@ function fieldHTML(f, o) {
     case 'bool': return `<div data-fk="${nm}"><label class="check"><input type="checkbox" name="${nm}" ${v ? 'checked' : ''}> ${esc(f.label)}</label></div>`;
     case 'lines': inp = `<textarea id="${id}" name="${nm}" rows="5" placeholder="${esc(f.cols.join(' | '))}">${esc((v || []).map(r => r.join(' | ')).join('\n'))}</textarea><span class="hint">Une ligne par entrée, colonnes séparées par « | » : ${esc(f.cols.join(' | '))}</span>`; break;
     case 'image': inp = `<input type="hidden" name="${nm}" value="${esc(v || '')}"><div class="flex"><input id="${id}" type="file" accept="image/*" data-img="${nm}">${v ? `<button type="button" class="btn btn-sm btn-ghost" data-act="img-clear" data-k="${nm}">Retirer</button>` : ''}</div><img class="preview-img ${v ? '' : 'hidden'}" data-prev="${nm}" src="${esc(v || '')}" alt="">`; break;
+    case 'gallery': inp = `<input type="hidden" name="${nm}" value="${esc(JSON.stringify(v || []))}"><div class="gal-edit" data-gal="${nm}">${(v || []).map((p, i) => `<figure><img src="${esc(p.src)}" alt=""><input type="text" placeholder="Légende" value="${esc(p.caption || '')}" data-act-change="gal-cap" data-k="${nm}" data-i="${i}"><button type="button" class="btn btn-sm btn-ghost" data-act="gal-del" data-k="${nm}" data-i="${i}" aria-label="Retirer">×</button></figure>`).join('')}</div><input id="${id}" type="file" accept="image/*" multiple data-act-change="gal-add" data-k="${nm}"><span class="hint">Plusieurs photos possibles (elles sont redimensionnées automatiquement). Elles s’affichent sur la page de l’événement.</span>`; break;
     case 'file': inp = `<input id="${id}" type="file" data-file="${nm}"><span class="hint">${v && v.name ? 'Fichier actuel : ' + esc(v.name) : 'Aucun fichier. Un document de démonstration sera généré au téléchargement.'}</span>`; break;
     default: inp = `<input id="${id}" type="${f.type}" name="${nm}" value="${esc(v ?? '')}" ${f.req ? 'required' : ''}>`;
   }
@@ -2647,6 +2669,7 @@ function collectFields(form, fields) {
       case 'number': { const v = (el(k) || {}).value; o[k] = v === '' || v == null ? null : +v; break; }
       case 'lines': o[k] = String((el(k) || {}).value || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => x.split('|').map(s => s.trim())); break;
       case 'file': if (PENDING_FILES[k]) o[k] = PENDING_FILES[k]; break;
+      case 'gallery': try { o[k] = JSON.parse((el(k) || {}).value || '[]'); } catch (e) { o[k] = []; } break;
       default: o[k] = String((el(k) || {}).value || '').trim();
     }
   });
@@ -2696,7 +2719,7 @@ A.dashboard = () => {
   return adminHead('Tableau de bord', `Bonjour ${esc(memberName(Auth.member()) || Auth.user().email)}, rôle : ${esc(Auth.role().label)}.`) + `
    <div class="kpis">${kpi(act.length, 'Membres actifs', '', can('members') ? '#/admin/members' : '')}${kpi(newM.length, 'Nouveaux membres (30 j)')}${kpi(expiring.length, 'Adhésions expirant sous 60 j', expiring.length ? 'alert' : '', can('members') ? '#/admin/members?exp=1' : '')}${kpi(pending.length, 'Demandes à traiter', pending.length ? 'alert' : '', can('requests') ? '#/admin/requests' : '')}
    ${kpi(regs.length, 'Inscriptions confirmées', '', can('registrations') ? '#/admin/registrations' : '')}${kpi(Q.where('events', e => ['formation', 'workshop'].includes(e.type)).length, 'Formations')}${kpi(Q.where('registrations', r => r.present).length, 'Participants présents')}${kpi(Q.col('certificates').length, 'Certificats délivrés')}
-   ${kpi(s.visits || 0, 'Visiteurs (sessions)')}${SERVER ? kpi(Q.where('users', u => u.role === 'member').length, 'Comptes membres') : kpi(s.pageviews || 0, 'Pages vues')}${kpi(Q.col('documents').reduce((a, d) => a + (d.downloads || 0), 0), 'Documents téléchargés')}${kpi(Q.col('videos').reduce((a, v) => a + (v.views || 0), 0), 'Vidéos vues')}</div>
+   ${SERVER ? kpi((s.appStats || {}).installs || 0, 'Applications installées', '', can('notifications') ? '#/admin/notifications' : '') : ''}${kpi(s.visits || 0, 'Visiteurs (sessions)')}${SERVER ? kpi(Q.where('users', u => u.role === 'member').length, 'Comptes membres') : kpi(s.pageviews || 0, 'Pages vues')}${kpi(Q.col('documents').reduce((a, d) => a + (d.downloads || 0), 0), 'Documents téléchargés')}${kpi(Q.col('videos').reduce((a, v) => a + (v.views || 0), 0), 'Vidéos vues')}</div>
    <div class="panel"><h3>Actions rapides</h3><div class="qa">
     ${can('events') ? `<button class="btn btn-sm btn-primary" data-act="crud-new" data-k="events">Publier un événement</button><button class="btn btn-sm btn-outline" data-act="crud-new" data-k="events" data-preset='{"type":"formation"}'>Ajouter une formation</button>` : ''}
     ${can('requests') ? `<a class="btn btn-sm btn-outline" href="#/admin/requests">Valider un membre</a>` : ''}
@@ -2720,7 +2743,7 @@ A.requests = (q) => {
   EXPORTS.requests = { rows, cols: [['Nom', r => memberName(r.mb)], ['E-mail', r => r.u.email], ['Catégorie', r => catName(r.m.categoryId)], ['Type', r => r.m.type], ['Statut', r => r.m.status], ['Déposée le', r => (r.m.submittedAt || '').slice(0, 10)]], name: 'Demandes d’adhésion' };
   return adminHead('Demandes d’adhésion', 'Vérification des justificatifs, validation, enregistrement du paiement et activation.', exportBtns('requests')) +
     `<div class="filters"><div class="seg">${[['open', 'À traiter'], ['brouillon', 'Brouillons'], ['validee', 'Validées'], ['refusee', 'Refusées'], ['expiree', 'Expirées'], ['all', 'Toutes']].map(x => `<a href="#/admin/requests?status=${x[0]}" class="${st === x[0] ? 'on' : ''}">${x[1]}</a>`).join('')}</div>${liveSearch(t('c.search'), '#reqt tbody')}</div>
-    ${rows.length ? `<div class="table-wrap" id="reqt"><table class="t"><thead><tr><th>Demandeur</th><th>Catégorie</th><th>Type</th><th>Déposée le</th><th>Justificatif</th><th>Statut</th>${SERVER ? '<th>E-mails envoyés</th>' : ''}<th></th></tr></thead><tbody>${rows.map(r => `<tr data-search="${esc((memberName(r.mb) + ' ' + r.u.email).toLowerCase())}"><td><b>${esc(memberName(r.mb) || '—')}</b><div class="xs muted">${esc(r.u.email || '')}</div></td><td>${esc(catName(r.m.categoryId))}</td><td>${esc(r.m.type || '')}</td><td class="small">${fmtDate((r.m.submittedAt || '').slice(0, 10))}</td><td>${r.m.attachments && r.m.attachments.length ? '<span class="chip ok">Joint</span>' : '<span class="chip grey">Aucun</span>'}</td><td>${mChip(r.m.status)}${r.m.status === 'validee' && !r.m.paid ? ' <span class="chip warn">Paiement</span>' : ''}</td>${SERVER ? `<td>${mlBadge(r.m.userId)}</td>` : ''}<td class="actions">${SERVER ? `<button class="btn btn-sm btn-outline" data-act="ml-one" data-id="${r.m.userId}" title="Envoyer un e-mail à partir d’un modèle">✉ E-mail</button>` : ''}<button class="btn btn-sm btn-primary" data-act="ms-open" data-id="${r.m.id}">Traiter</button></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Aucune demande dans cette catégorie.</div>`}`;
+    ${rows.length ? `<div class="table-wrap" id="reqt"><table class="t"><thead><tr><th>Demandeur</th><th>Catégorie</th><th>Type</th><th>Déposée le</th><th>Justificatif</th><th>Statut</th>${SERVER ? '<th>E-mails envoyés</th>' : ''}<th></th></tr></thead><tbody>${rows.map(r => `<tr data-search="${esc((memberName(r.mb) + ' ' + r.u.email).toLowerCase())}"><td><b>${esc(memberName(r.mb) || '—')}</b><div class="xs muted">${esc(r.u.email || '')}</div></td><td>${esc(catName(r.m.categoryId))}</td><td>${esc(r.m.type || '')}</td><td class="small">${fmtDate((r.m.submittedAt || '').slice(0, 10))}</td><td>${r.m.attachments && r.m.attachments.length ? '<span class="chip ok">Joint</span>' : '<span class="chip grey">Aucun</span>'}</td><td>${mChip(r.m.status)}${r.m.status === 'validee' && !r.m.paid ? ' <span class="chip warn">Paiement</span>' : ''}${r.m.exempt ? ' <span class="chip ok" title="' + esc(r.m.exemptReason || '') + '">Exonéré</span>' : ''}${r.m.payProof && !r.m.paid ? ' <span class="chip sky">Justificatif reçu</span>' : ''}</td>${SERVER ? `<td>${mlBadge(r.m.userId)}</td>` : ''}<td class="actions">${SERVER ? `<button class="btn btn-sm btn-outline" data-act="ml-one" data-id="${r.m.userId}" title="Envoyer un e-mail à partir d’un modèle">✉ E-mail</button>` : ''}${r.m.payProof ? `<a class="btn btn-sm btn-outline" href="${esc(r.m.payProof)}" target="_blank" rel="noopener" title="Justificatif de paiement déposé le ${esc(fmtDate(String(r.m.payDeclaredAt || '').slice(0, 10)))}">📎 Paiement</a>` : ''}<button class="btn btn-sm btn-primary" data-act="ms-open" data-id="${r.m.id}">Traiter</button></td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Aucune demande dans cette catégorie.</div>`}`;
 };
 function msOpen(id) {
   const m = Q.get('memberships', id); const mb = Q.col('members').find(x => x.userId === m.userId) || {}; const u = Q.get('users', m.userId) || {};
@@ -2729,11 +2752,12 @@ function msOpen(id) {
   const body = `<div class="flex mb">${mChip(m.status)}<span class="small muted">Type : ${esc(m.type || 'nouvelle')}</span>${m.number ? `<span class="chip">${esc(m.number)}</span>` : ''}</div>
    <dl class="dl"><dt>Demandeur</dt><dd>${esc(memberName(mb))}</dd><dt>E-mail</dt><dd>${esc(u.email || '')}</dd><dt>Téléphone</dt><dd>${esc(mb.phone || d.phone || '')}</dd><dt>Profession</dt><dd>${esc(mb.profession || '')} ${mb.specialty ? '(' + esc(mb.specialty) + ')' : ''}</dd><dt>Institution</dt><dd>${esc(mb.institution || '')}, ${esc(mb.city || '')}</dd><dt>Catégorie</dt><dd>${esc(L(cat.name))} : ${money(cat.price)}</dd><dt>Justificatif demandé</dt><dd>${esc(cat.justification || '—')}</dd>${d.motivation ? `<dt>Motivation</dt><dd>${esc(d.motivation)}</dd>` : ''}${m.start ? `<dt>Période</dt><dd>${fmtDate(m.start)} au ${fmtDate(m.end)}</dd>` : ''}<dt>Paiement</dt><dd>${m.paid ? 'Réglé' : s.payment.required ? 'Non réglé' : 'Non requis'}</dd></dl>
    <h4 style="font-family:var(--sans);font-size:.9rem">Pièces jointes</h4>${(m.attachments || []).map((a, i) => `<div class="flex small"><span>${esc(a.name)} (${Math.round((a.size || 0) / 1024)} Ko)</span>${a.data ? `<button class="btn btn-sm btn-ghost" data-act="ms-att" data-id="${m.id}" data-i="${i}">Ouvrir</button>` : '<span class="xs muted">fichier de démonstration</span>'}</div>`).join('') || '<p class="small muted">Aucune pièce jointe.</p>'}
+   <h4 style="font-family:var(--sans);font-size:.9rem;margin-top:16px">Paiement</h4>${m.exempt ? `<p class="small"><span class="chip ok">Exonéré</span> ${esc(m.exemptReason || '')}</p>` : m.payProof ? `<div class="flex small" style="gap:10px;flex-wrap:wrap"><span class="chip sky">Justificatif reçu</span><span>${fmtDate(String(m.payDeclaredAt || '').slice(0, 10))}${m.payMethod ? ' · ' + esc(m.payMethod) : ''}${m.payRef ? ' · réf. ' + esc(m.payRef) : ''}${m.payDate ? ' · payé le ' + fmtDate(m.payDate) : ''}</span>${proofLink(m.payProof)}</div>` : `<p class="small muted">${m.paid ? 'Paiement enregistré.' : 'Aucun justificatif déposé par le membre.'}</p>`}
    <h4 style="font-family:var(--sans);font-size:.9rem;margin-top:16px">Historique</h4><ol class="steps">${(m.history || []).map(h => `<li><div><b>${esc((M_STATUS[h.status] || [h.status])[0])}</b><span class="small muted">${fmtDate(String(h.at).slice(0, 10))}, ${esc(h.by || '')}${h.note ? ' : ' + esc(h.note) : ''}</span></div></li>`).join('')}</ol>
    <div class="panel mt" style="background:var(--bg)"><h3>Décision</h3>
     <div class="field"><label for="ms-note">Commentaire (visible dans l’historique, motif en cas de refus)</label><input id="ms-note"></div>
     ${m.status !== 'validee' || !m.paid ? `<div class="row3"><label class="check"><input type="checkbox" id="ms-paid" ${m.paid ? 'checked disabled' : ''}> Paiement reçu</label><div class="field"><select id="ms-method" aria-label="Mode de paiement">${s.payment.methods.map(x => `<option>${esc(x)}</option>`).join('')}</select></div><div class="field"><input id="ms-ref" placeholder="Référence du paiement"></div></div>` : ''}</div>`;
-  const foot = `${SERVER ? `<button class="btn btn-ghost" data-act="ml-one" data-id="${m.userId}">✉ E-mail</button>` : ''}${['envoyee', 'verification'].includes(m.status) ? `<button class="btn btn-outline" data-act="ms-set" data-id="${m.id}" data-s="attente_paiement">Envoyer les instructions de paiement</button>` : ''}
+  const foot = `${SERVER ? `<button class="btn btn-ghost" data-act="ml-one" data-id="${m.userId}">✉ E-mail</button>` : ''}${(['envoyee', 'verification', 'attente_paiement', 'paiement_verif'].includes(m.status) || (m.status === 'validee' && !m.paid)) && !m.exempt ? `<button class="btn btn-outline" data-act="ms-exempt" data-id="${m.id}" title="Membre du bureau, invité d’honneur, membre actif…">Exonérer</button>` : ''}${['envoyee', 'verification'].includes(m.status) ? `<button class="btn btn-outline" data-act="ms-set" data-id="${m.id}" data-s="attente_paiement">Envoyer les instructions de paiement</button>` : ''}
    ${m.status === 'attente_paiement' ? `<button class="btn btn-outline" data-act="ms-set" data-id="${m.id}" data-s="paiement_verif">Paiement déclaré : à vérifier</button>` : ''}
    ${['envoyee', 'verification', 'attente_paiement', 'paiement_verif'].includes(m.status) ? `<button class="btn btn-danger" data-act="ms-set" data-id="${m.id}" data-s="refusee">Refuser</button><button class="btn btn-primary" data-act="ms-set" data-id="${m.id}" data-s="validee">Confirmer et activer</button>` : ''}
    ${m.status === 'validee' && !m.paid ? `<button class="btn btn-primary" data-act="ms-pay" data-id="${m.id}">Enregistrer le paiement</button>` : ''}
@@ -2748,8 +2772,8 @@ async function recordPayment(m, method, ref) {
   await API.update('memberships', m.id, { paid: true });
   await API.notify(m.userId, 'Votre paiement a été enregistré. Votre carte de membre est disponible.', '#/espace/carte');
 }
-async function setMsStatus(id, status) {
-  const m = Q.get('memberships', id); const note = ($('#ms-note') || {}).value || '';
+async function setMsStatus(id, status, noteArg) {
+  const m = Q.get('memberships', id); const note = noteArg || ($('#ms-note') || {}).value || '';
   if (status === 'refusee' && !note) { toast('Indiquez le motif du refus dans le commentaire.', 'err'); return; }
   const me = Auth.user().email;
   const patch = { status, history: (m.history || []).concat({ status, at: new Date().toISOString(), by: me, note }) };
@@ -3070,6 +3094,50 @@ V.activate = (p) => { const tok = p.token;
      <div class="field"><label class="req" for="act-p">Mot de passe</label><input id="act-p" type="password" name="password" required autocomplete="new-password"><span class="hint">8 caractères au moins, avec des lettres et des chiffres.</span></div>
      <div class="field"><label class="req" for="act-p2">Confirmer le mot de passe</label><input id="act-p2" type="password" name="password2" required autocomplete="new-password"></div>
      <p class="err-msg" id="act-err" role="alert"></p><button class="btn btn-primary" style="width:100%">Valider et me connecter</button></form></div></div></section>` }; };
+
+/* ---- Justificatifs de paiement : adhésion individuelle et entreprise ---- */
+const proofOK = f => f && (/^image\//.test(f.type) || f.type === 'application/pdf');
+async function proofRead(file) { if (!proofOK(file)) throw new Error('image (JPG, PNG) ou PDF uniquement'); if (/^image\//.test(file.type)) return resizeImage(file, 1600, .82); if (file.size > 3 * 1024 * 1024) throw new Error('le PDF dépasse 3 Mo'); return readFile(file); }
+const proofLink = (url, label = 'Voir le justificatif') => url ? `<a class="btn btn-sm btn-outline" href="${esc(url)}" target="_blank" rel="noopener" download="justificatif-paiement">📎 ${label}</a>` : '';
+function msProofBox(ms) { const done = ms.payProof;
+  return `<form class="panel mt" data-form="ms-proof" novalidate style="border-color:#C9B8E0"><input type="hidden" name="id" value="${esc(ms.id)}"><h3 style="margin-top:0">${done ? 'Justificatif de paiement transmis' : 'Déclarer mon paiement'}</h3>
+   ${done ? `<p class="small">Transmis le ${fmtDate(String(ms.payDeclaredAt || '').slice(0, 10))}${ms.payMethod ? ' · ' + esc(ms.payMethod) : ''}${ms.payRef ? ' · réf. ' + esc(ms.payRef) : ''}. Il est en cours de vérification. ${proofLink(ms.payProof, 'Mon justificatif')}</p><p class="small muted">Vous pouvez le remplacer si besoin :</p>` : '<p class="small">Après votre virement, versement ou paiement, joignez une photo ou un PDF du reçu : le secrétariat le vérifiera et activera votre adhésion.</p>'}
+   <div class="row3"><div class="field"><label class="req">Mode de paiement</label><select name="method">${(Q.settings().payment.methods || ADH.payModes).map(x => `<option ${ms.payMethod === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>Référence</label><input type="text" name="ref" value="${esc(ms.payRef || '')}" placeholder="N° de virement, bordereau…"></div><div class="field"><label class="req">Date du paiement</label><input type="date" name="date" value="${esc(ms.payDate || TODAY())}" max="${TODAY()}"></div></div>
+   <div class="field"><label class="req">Justificatif (photo ou PDF, 3 Mo maximum)</label><input type="file" name="proof" accept="image/*,application/pdf"></div>
+   <p class="err-msg" id="msp-err" role="alert"></p><button class="btn btn-primary">${done ? 'Remplacer le justificatif' : 'Envoyer mon justificatif'}</button></form>`; }
+/* Exonération (membre du bureau, invité d’honneur, membre actif…) */
+const EXEMPT_REASONS = ['Membre du bureau', 'Invité d’honneur', 'Membre actif (exonéré)', 'Membre fondateur', 'Partenaire institutionnel', 'Autre'];
+function exemptModal(kind, id) { openModal('Exonérer de cotisation', `<form id="exForm" data-form="exempt" novalidate><input type="hidden" name="kind" value="${kind}"><input type="hidden" name="id" value="${esc(id)}">
+   <p class="small">${kind === 'co' ? 'Le pack entreprise sera activé pour un an sans paiement.' : 'L’adhésion sera validée pour un an sans paiement : numéro de membre et carte disponibles immédiatement.'}</p>
+   <div class="field"><label class="req">Motif de l’exonération</label><select name="reason" data-act-change="ex-reason">${EXEMPT_REASONS.map(x => `<option>${esc(x)}</option>`).join('')}</select></div>
+   <div class="field hidden" id="ex-other"><label>Préciser</label><input type="text" name="other" placeholder="Motif"></div>
+   <div class="field"><label>Commentaire interne</label><input type="text" name="note"></div></form>`,
+   `<button class="btn btn-outline" data-act="close-modal">${t('c.cancel')}</button><button class="btn btn-primary" form="exForm">Exonérer et activer</button>`); }
+async function applyExempt(kind, id, reason, note) { const me = Auth.user().email, at = new Date().toISOString();
+  if (kind === 'co') { const r = Q.get('companies', id); await API.update('companies', id, { status: 'active', exempt: true, exemptReason: reason, paidAt: TODAY(), end: addYears(TODAY(), 1), history: (r.history || []).concat({ status: 'active', at, by: me, note: 'Exonéré : ' + reason + (note ? ' — ' + note : '') }) }); return; }
+  const m = Q.get('memberships', id); const patch = { exempt: true, exemptReason: reason, paid: true, paidAt: TODAY(), payMethod: 'Exonération' };
+  if (m.status !== 'validee') { await setMsStatus(id, 'validee', 'Exonéré : ' + reason + (note ? ' — ' + note : '')); }
+  await API.update('memberships', id, patch); }
+/* Suivi entreprise par lien personnel */
+const coKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 26);
+V.coTrack = (p) => { const id = p.id, key = p.key;
+  setTimeout(async () => { const box = $('#cot'); if (!box) return; try { const i = await srv('ascoCoInfo', id, key); CO_TRACK = { id, key, i }; box.innerHTML = coTrackHTML(i); } catch (e) { box.innerHTML = `<p class="err-msg" style="display:block">${esc(e.message)}</p><p class="small">Contactez le secrétariat de l’ASCo pour recevoir un nouveau lien de suivi.</p>`; } }, 30);
+  return { title: 'Suivi de l’adhésion entreprise | ASCo', html: pageHead('Suivi de votre adhésion entreprise', '', [[t('nav.membership'), '#/adhesion'], ['Adhésion entreprise']]) + `<section class="section"><div class="container narrow"><div class="formbox" id="cot"><p class="muted">Chargement du dossier…</p></div></div></section>` }; };
+let CO_TRACK = null;
+function coTrackHTML(i) { const st = (C_STATUS[i.status] || [i.status, 'grey']);
+  return `<div class="status-line"><div><span>Organisation</span><b>${esc(i.name)}</b></div><div><span>Pack</span><b>${esc(i.packName || '')}</b></div><div><span>Collaborateurs</span><b>${i.n} / ${i.seats}</b></div><div><span>Montant</span><b>${money(i.amount || 0)}</b></div><div><span>Statut</span><span class="chip ${st[1]}">${esc(st[0])}</span></div></div>
+   ${i.status === 'active' ? `<p class="mt">${i.exempt ? 'Votre pack a été activé (exonération accordée).' : 'Votre paiement a été vérifié : le pack est actif.'}${i.end ? ' Valable jusqu’au ' + fmtDate(i.end) + '.' : ''}</p>` : i.status === 'annulee' ? '<p class="mt">Ce dossier a été annulé. Contactez le secrétariat pour toute question.</p>' : `
+   <div class="panel mt" style="background:#FDEFE9;border-color:#F3D9CC"><h3 style="margin-top:0">Instructions de paiement</h3><pre style="white-space:pre-wrap;font:inherit;margin:0">${esc(i.instructions)}</pre></div>
+   ${i.payProof ? `<p class="small"><span class="chip sky">Justificatif reçu</span> le ${fmtDate(String(i.payDeclaredAt).slice(0, 10))} : il est en cours de vérification. Vous pouvez le remplacer ci-dessous.</p>` : ''}
+   <form data-form="co-proof" novalidate><h3>${i.payProof ? 'Remplacer le justificatif' : 'Envoyer le justificatif de paiement'}</h3>
+    <div class="row3"><div class="field"><label class="req">Mode de paiement</label><select name="method">${(Q.settings().payment.methods || ADH.payModes).map(x => `<option>${esc(x)}</option>`).join('')}</select></div><div class="field"><label>Référence</label><input type="text" name="ref"></div><div class="field"><label class="req">Date du paiement</label><input type="date" name="date" value="${TODAY()}" max="${TODAY()}"></div></div>
+    <div class="field"><label class="req">Justificatif (photo ou PDF, 3 Mo maximum)</label><input type="file" name="proof" accept="image/*,application/pdf"></div>
+    <p class="err-msg" id="cop-err" role="alert"></p><button class="btn btn-primary">Envoyer</button></form>`}`; }
+async function coLinkModal(id) { try { const r = await srv('ascoCoLink', id), c = Q.get('companies', id) || {};
+    const wa = c.phone ? 'https://wa.me/' + String(c.phone).replace(/\D/g, '').replace(/^0/, '213') + '?text=' + encodeURIComponent(`Bonjour, voici le lien de suivi de l’adhésion de ${c.name} à l’ASCo (instructions de paiement et dépôt du justificatif) : ${r.link}`) : '';
+    const mail = 'mailto:' + encodeURIComponent(r.email || '') + '?subject=' + encodeURIComponent('Adhésion entreprise ASCo — ' + (c.name || '')) + '&body=' + encodeURIComponent(`Bonjour,\n\nVoici le lien de suivi de votre adhésion entreprise à la Société Algérienne de Cosmétologie : vous y trouverez les instructions de paiement et pourrez déposer votre justificatif.\n\n${r.link}\n\nBien cordialement,\nL’ASCo`);
+    openModal('Lien de suivi de l’entreprise', `<p class="small">Nouveau lien personnel (l’ancien ne fonctionne plus) : l’entreprise y voit les instructions de paiement et dépose son justificatif.</p><p class="code" style="word-break:break-all;font-size:.85rem">${esc(r.link)}</p><div class="flex" style="gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-outline" data-act="copy-text" data-v="${esc(r.link)}">Copier le lien</button><a class="btn btn-sm btn-outline" href="${esc(mail)}">Envoyer par e-mail</a>${wa ? `<a class="btn btn-sm btn-outline" href="${esc(wa)}" target="_blank" rel="noopener">Envoyer par WhatsApp</a>` : ''}</div>`); }
+  catch (e) { toast(e.message, 'err'); } }
 A.registrations = (q) => {
   const evs = Q.where('events', e => roleTypes().includes(e.type)).sort((a, b) => b.date.localeCompare(a.date));
   const ev = q.event ? Q.get('events', q.event) : null;
@@ -3156,7 +3224,9 @@ A.users = () => {
   const rows = Q.col('users').slice().sort((a, b) => a.role.localeCompare(b.role) || a.email.localeCompare(b.email));
   return adminHead('Utilisateurs et rôles', 'Seul le super admin attribue les rôles. Les mots de passe sont hachés (PBKDF2, sel individuel) et jamais affichés.', `<button class="btn btn-sm btn-primary" data-act="user-new">Créer un compte administrateur</button>`) +
     `<div class="filters">${liveSearch(t('c.search'), '#usrt tbody')}</div><div class="table-wrap" id="usrt"><table class="t"><thead><tr><th>E-mail</th><th>Nom</th><th>Rôle</th><th>Dernière connexion</th><th>État</th><th></th></tr></thead><tbody>${rows.map(u => { const mb = Q.col('members').find(m => m.userId === u.id); return `<tr data-search="${esc((u.email + ' ' + memberName(mb)).toLowerCase())}"><td>${esc(u.email)}</td><td class="small">${esc(memberName(mb))}</td><td><select data-act-change="user-role" data-id="${u.id}" ${u.id === Auth.user().id ? 'disabled' : ''} style="min-height:34px;width:auto">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></td><td class="small">${u.lastLogin ? fmtDate(u.lastLogin.slice(0, 10)) : '—'}</td><td>${u.active === false ? '<span class="chip err">Suspendu</span>' : '<span class="chip ok">Actif</span>'}</td><td class="actions">${u.id !== Auth.user().id ? `<button class="btn btn-sm btn-ghost" data-act="user-reset" data-id="${u.id}">Réinitialiser le mot de passe</button><button class="btn btn-sm btn-ghost" data-act="user-toggle" data-id="${u.id}">${u.active === false ? 'Réactiver' : 'Suspendre'}</button>` : '<span class="xs muted">vous</span>'}</td></tr>`; }).join('')}</tbody></table></div>
-    <h3 class="mt">Matrice des permissions</h3><div class="table-wrap"><table class="t"><thead><tr><th>Module</th>${Object.values(ROLES).map(r => `<th>${esc(r.label)}</th>`).join('')}<th>Visiteur</th></tr></thead><tbody>${MODULES.map(m => `<tr><td class="small">${esc(m[1])}</td>${Object.values(ROLES).map(r => `<td>${r.perms.includes('*') || r.perms.includes(m[0]) ? '✓' : ''}</td>`).join('')}<td></td></tr>`).join('')}</tbody></table></div>`;
+    <div class="flex between mt"><h3 style="margin:0">Matrice des permissions</h3>${Auth.user().role === 'super_admin' ? `<div class="flex" style="gap:8px">${Q.settings().rolePerms ? '<span class="chip warn">Personnalisée</span>' : '<span class="chip grey">D’origine</span>'}<button class="btn btn-sm btn-ghost" data-act="perm-reset" ${Q.settings().rolePerms ? '' : 'disabled'}>Rétablir la matrice d’origine</button></div>` : ''}</div>
+    ${Auth.user().role === 'super_admin' ? '<p class="small muted">Cochez ou décochez les modules accessibles à chaque rôle : la modification est enregistrée aussitôt et appliquée par le serveur. Le super admin a toujours accès à tout ; les rôles concernés doivent se reconnecter (ou recharger la page) pour voir le changement.</p>' : ''}
+    <div class="table-wrap"><table class="t perm"><thead><tr><th>Module</th>${Object.entries(ROLES).filter(([k]) => k !== 'member').map(([k, r]) => `<th>${esc(r.label)}</th>`).join('')}</tr></thead><tbody>${MODULES.map(m => `<tr><td class="small">${esc(m[1])} <span class="xs muted">${esc(m[2])}</span></td>${Object.entries(ROLES).filter(([k]) => k !== 'member').map(([k, r]) => k === 'super_admin' ? '<td>✓</td>' : Auth.user().role === 'super_admin' ? `<td><input type="checkbox" aria-label="${esc(r.label + ' : ' + m[1])}" data-act-change="perm-set" data-r="${k}" data-m="${m[0]}" ${r.perms.includes(m[0]) ? 'checked' : ''} ${m[0] === 'users' ? 'disabled title="Réservé au super admin"' : ''}></td>` : `<td>${r.perms.includes(m[0]) ? '✓' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 };
 A.audit = () => {
   const rows = Q.col('auditLogs').slice(0, 400);
@@ -3338,7 +3408,7 @@ const ACT = {
     openModal(v ? L(v.title) : t('c.replay'), src ? `<iframe class="video-frame" src="${esc(src)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Vidéo"></iframe>` : `<div class="empty">Le lien de cette vidéo n’est pas encore configuré. L’administrateur peut l’ajouter dans « Vidéos » (lien YouTube ou Vimeo).</div>`, '', { wide: true, noFocus: true });
   },
   lightbox: el => {
-    const a = Q.get('albums', el.dataset.album); let i = +el.dataset.i;
+    const ak = el.dataset.album || '', a = ak.startsWith('ev:') ? { photos: (Q.get('events', ak.slice(3)) || {}).photos || [] } : Q.get('albums', ak); let i = +el.dataset.i;
     const show = () => { const p = a.photos[i]; $('#lbRoot').innerHTML = `<div class="lightbox" role="dialog" aria-label="Photo"><button class="x" data-act="lb-close" aria-label="${t('c.close')}">×</button><button class="lb-nav lb-prev" data-act="lb-go" data-d="-1" aria-label="${t('c.prev')}">‹</button><img src="${esc(p.src || art(p.art, p.h || 500))}" alt="${esc(p.caption || '')}"><p>${esc(p.caption || '')} (${i + 1} / ${a.photos.length})</p><button class="lb-nav lb-next" data-act="lb-go" data-d="1" aria-label="${t('c.next')}">›</button></div>`; };
     let r = $('#lbRoot'); if (!r) { r = document.createElement('div'); r.id = 'lbRoot'; document.body.appendChild(r); }
     ACT['lb-go'] = b => { i = (i + +b.dataset.d + a.photos.length) % a.photos.length; show(); };
@@ -3381,6 +3451,11 @@ const ACT = {
   'photo-save': async el => { const a = Q.get('albums', el.dataset.a); $$('#modalRoot [data-cap]').forEach(i => { const p = a.photos.find(x => x.id === i.dataset.cap); if (p) p.caption = i.value.trim(); }); await API.update('albums', a.id, { photos: a.photos }); closeModal(); toast('Légendes enregistrées.', 'ok'); render(); },
   // ---- Adhésions
   'ms-open': el => msOpen(el.dataset.id),
+  'ms-exempt': el => exemptModal('ms', el.dataset.id),
+  'co-exempt': el => exemptModal('co', el.dataset.id),
+  'co-link': el => coLinkModal(el.dataset.id),
+  'gal-del': el => { const h = document.querySelector(`input[type=hidden][name="${el.dataset.k}"]`); const a = JSON.parse(h.value || '[]'); a.splice(+el.dataset.i, 1); h.value = JSON.stringify(a); galRedraw(el.dataset.k); },
+  'perm-reset': () => confirmBox('Revenir à la matrice des permissions d’origine ?', () => { delete DB.data.settings.rolePerms; applyRolePerms(); audit('modification', 'settings', 'rolePerms', 'Matrice d’origine'); DB.save(); render(); toast('Matrice d’origine rétablie.', 'ok'); }, 'Rétablir', false),
   'ms-set': el => setMsStatus(el.dataset.id, el.dataset.s),
   'ms-pay': async el => { const m = Q.get('memberships', el.dataset.id); await recordPayment(m, ($('#ms-method') || {}).value || 'Espèces', ($('#ms-ref') || {}).value || ''); closeModal(); toast('Paiement enregistré, carte activée.', 'ok'); render(); },
   'ms-att': el => { const a = Q.get('memberships', el.dataset.id).attachments[+el.dataset.i]; const w = window.open(); if (w) w.document.write(`<iframe src="${a.data}" style="border:0;width:100%;height:100vh"></iframe>`); else { const l = document.createElement('a'); l.href = a.data; l.download = a.name; l.click(); } },
@@ -3456,6 +3531,12 @@ function albumManager(id) {
     `<button class="btn btn-primary" data-act="photo-save" data-a="${a.id}">Enregistrer les légendes</button>`, { wide: true, noFocus: true });
 }
 const CHANGE = {
+  'ex-reason': el => { const b = $('#ex-other'); if (b) b.classList.toggle('hidden', el.value !== 'Autre'); },
+  'gal-add': async el => { const h = document.querySelector(`input[type=hidden][name="${el.dataset.k}"]`), a = JSON.parse(h.value || '[]'); for (const f of [...el.files].slice(0, 30)) { if (!/^image\//.test(f.type)) continue; a.push({ id: uid('ph'), src: await resizeImage(f, 1600, .82), caption: '' }); } h.value = JSON.stringify(a); el.value = ''; galRedraw(el.dataset.k); },
+  'gal-cap': el => { const h = document.querySelector(`input[type=hidden][name="${el.dataset.k}"]`), a = JSON.parse(h.value || '[]'); if (a[+el.dataset.i]) a[+el.dataset.i].caption = el.value; h.value = JSON.stringify(a); },
+  'perm-set': el => { if (!Auth.user() || Auth.user().role !== 'super_admin') return; const st = DB.data.settings, cur = st.rolePerms || Object.fromEntries(Object.entries(ROLES_DEF).filter(([k]) => !['super_admin', 'member'].includes(k)).map(([k, r]) => [k, r.perms.slice()]));
+    const L0 = new Set(cur[el.dataset.r] || []); if (el.checked) L0.add(el.dataset.m); else L0.delete(el.dataset.m); cur[el.dataset.r] = [...L0]; if (!cur[el.dataset.r].includes('dashboard') && cur[el.dataset.r].length) cur[el.dataset.r].push('dashboard');
+    st.rolePerms = cur; applyRolePerms(); audit('modification', 'settings', 'rolePerms', `${ROLES[el.dataset.r].label} : ${el.checked ? '+' : '−'} ${el.dataset.m}`); DB.save(); toast('Permission enregistrée.', 'ok'); },
   'ml-one-tpl': el => { const t0 = ML.tpls.find(t => t.id === el.value), f = $('#m1Form'); if (!t0 || !f) return; f.elements.namedItem('subject').value = t0.subject; f.elements.namedItem('body').value = t0.body; $('#m1-prev').innerHTML = ''; },
   'ml-set': el => { const S = ML.send; S[el.dataset.k] = el.value; if (el.dataset.k === 'tpl') { const t0 = ML.tpls.find(t => t.id === el.value); S.subject = t0.subject; S.body = t0.body; if (MAIL_AUD.some(a => a[0] === t0.audience)) S.aud = t0.audience; } if (['tpl', 'aud', 'ev'].includes(el.dataset.k)) render(); },
   'ml-pick': el => { const S = ML.send; S.picked = el.checked ? [...new Set([...S.picked, el.value])] : S.picked.filter(x => x !== el.value); const b = document.querySelector('[data-act="ml-send"]'); if (b) b.textContent = `Envoyer à ${S.picked.length} destinataire(s)`; },
@@ -3518,10 +3599,11 @@ const FORMS = {
     const valid = S.rows.filter(r => r.firstName && r.lastName && isEmail(r.email || ''));
     if (!valid.length) return e.textContent = 'Renseignez au moins un collaborateur complet (nom, prénom, email).';
     if (valid.length > pack.seats) return e.textContent = `Le ${pack.name} est limité à ${pack.seats} adhésions.`;
-    const rec = { name: S.c.name, sector: S.c.sector, contactName: S.c.contactName, contactRole: S.c.contactRole, email: S.c.email.toLowerCase(), phone: S.c.phone, wilaya: S.c.wilaya, packId: pack.id, packName: pack.name, seats: pack.seats, amount: pack.price, collaborators: valid, status: 'recue', consents: { terms: true, data: true }, history: [{ status: 'recue', at: new Date().toISOString(), by: 'formulaire public' }] };
+    const accessKey = coKey();
+    const rec = { accessKey, name: S.c.name, sector: S.c.sector, contactName: S.c.contactName, contactRole: S.c.contactRole, email: S.c.email.toLowerCase(), phone: S.c.phone, wilaya: S.c.wilaya, packId: pack.id, packName: pack.name, seats: pack.seats, amount: pack.price, collaborators: valid, status: 'recue', consents: { terms: true, data: true }, history: [{ status: 'recue', at: new Date().toISOString(), by: 'formulaire public' }] };
     const c = await API.create('companies', rec, false);
     if (SERVER) { const why = await srvReject('companies', c.id); if (why) { DB.data.companies = DB.col('companies').filter(x => x.id !== c.id); SYNC.forget('companies', c.id); return e.textContent = 'Envoi impossible : ' + why + '. Réessayez plus tard.'; } }
-    CFORM.done = { ...rec, n: valid.length }; toast('Demande collective enregistrée.', 'ok'); render();
+    CFORM.done = { ...rec, id: c.id, n: valid.length, track: location.origin + location.pathname + '#/entreprise/suivi/' + c.id + '/' + accessKey }; toast('Demande collective enregistrée.', 'ok'); render();
   },
   icc: async f => {
     const o = collectFields(f, ICC_FIELDS);
@@ -3645,6 +3727,19 @@ const FORMS = {
     closeModal(); toast('Enregistré.', 'ok'); render();
   },
   content: async f => { const o = collectFields(f, CONTENT_FIELDS); Object.assign(DB.data.pages, o); audit('modification', 'pages', '-', 'Pages institutionnelles'); DB.save(); toast('Contenus enregistrés.', 'ok'); },
+  'ms-proof': async f => { const err = $('#msp-err'), file = f.elements.namedItem('proof').files[0], id = fval(f, 'id'), ms = Q.get('memberships', id);
+    if (!file && !ms.payProof) return err.textContent = 'Joignez le justificatif (photo ou PDF).'; if (!fval(f, 'date')) return err.textContent = 'Indiquez la date du paiement.';
+    const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Envoi…';
+    try { const proof = file ? await proofRead(file) : null, o = { method: fval(f, 'method'), ref: fval(f, 'ref'), date: fval(f, 'date'), proof, name: file ? file.name : '' };
+      if (SERVER) { const r = await srv('ascoMsProof', id, o); const i = DB.col('memberships').findIndex(x => x.id === id); if (i >= 0) DB.data.memberships[i] = r.membership; }
+      else await API.update('memberships', id, { payProof: proof || ms.payProof, payMethod: o.method, payRef: o.ref, payDate: o.date, payDeclaredAt: new Date().toISOString(), ...(ms.status !== 'validee' ? { status: 'paiement_verif', history: (ms.history || []).concat({ status: 'paiement_verif', at: new Date().toISOString(), by: Auth.user().email, note: 'Justificatif déposé' }) } : {}) });
+      toast('Justificatif envoyé : il sera vérifié par le secrétariat.', 'ok'); render(); }
+    catch (e) { err.textContent = 'Envoi impossible : ' + e.message; btn.disabled = false; btn.textContent = 'Envoyer mon justificatif'; } },
+  'co-proof': async f => { const err = $('#cop-err'), file = f.elements.namedItem('proof').files[0]; if (!file) return err.textContent = 'Joignez le justificatif (photo ou PDF).';
+    const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Envoi…';
+    try { await srv('ascoCoProof', CO_TRACK.id, CO_TRACK.key, { method: fval(f, 'method'), ref: fval(f, 'ref'), date: fval(f, 'date'), proof: await proofRead(file), name: file.name }); const i = await srv('ascoCoInfo', CO_TRACK.id, CO_TRACK.key); $('#cot').innerHTML = coTrackHTML(i); toast('Justificatif envoyé : merci !', 'ok'); }
+    catch (e) { err.textContent = 'Envoi impossible : ' + e.message; btn.disabled = false; btn.textContent = 'Envoyer'; } },
+  exempt: async f => { const reason = fval(f, 'reason') === 'Autre' ? (fval(f, 'other') || 'Autre') : fval(f, 'reason'); await applyExempt(fval(f, 'kind'), fval(f, 'id'), reason, fval(f, 'note')); closeModal(); toast('Exonération enregistrée : ' + reason + '.', 'ok'); render(); },
   'ml-one': async f => { const err = $('#m1-err'), subject = fval(f, 'subject'), body = f.elements.namedItem('body').value; if (!subject || !body.trim()) return err.textContent = 'Objet et message obligatoires.';
     const btn = document.querySelector('#modalRoot button[form="m1Form"]'); if (btn) { btn.disabled = true; btn.textContent = 'Envoi…'; }
     try { const r = await srv('ascoMailSend', { tpl: fval(f, 'tpl'), subject, body, uids: [ML.one.uid], eventId: ML.one.ev || undefined, batch: 'individuel' }); ML.log = null; ML.byUser = null; render();
@@ -3724,10 +3819,12 @@ const FORMS = {
   'pay-new': async f => { const o = collectFields(f, [F('userId', ''), F('amount', '', 'number'), F('date', '', 'date'), F('method', ''), F('reference', ''), F('object', '')]); if (!o.amount) return toast('Indiquez un montant.', 'err'); await API.create('payments', { ...o, status: 'payé', receipt: API.nextNumber('REC') }); closeModal(); toast('Paiement enregistré.', 'ok'); render(); }
 };
 
+const appStatsHTML = () => { const a = Q.settings().appStats || {}, P = a.platforms || {}, L2 = { android: 'Android', ios: 'iPhone / iPad', windows: 'Windows', mac: 'Mac', linux: 'Linux', autre: 'Autre' };
+  return `<div class="panel"><h3>Application installée</h3><div class="kpis" style="margin:0">${kpi(a.installs || 0, 'Installations')}${kpi(a.launches || 0, 'Ouvertures de l’application')}</div><p class="small muted mb0">${Object.entries(P).filter(x => +x[1]).map(([k, v]) => `${L2[k] || k} : <b>${v}</b>`).join(' · ') || 'Aucune installation enregistrée pour l’instant.'} Chaque appareil n’est compté qu’une fois (installation depuis le navigateur, ou première ouverture de l’application sur iPhone).</p></div>`; };
 async function pushStatsLoad() { const el = $('#ps-count'); if (!el) return; if (!SERVER) { el.textContent = 'disponible une fois le portail en ligne'; return; } try { const r = await srv('ascoPushStats'); el.textContent = r.total + ' appareil(s) abonné(s)'; } catch (e) { el.textContent = e.message; } }
 { const _An = A.notifications;
-  A.notifications = q => { setTimeout(pushStatsLoad, 0); const auto = Q.settings().pushAuto !== false;
-    return `<div class="panel" style="border-color:#D6CFE4"><div class="flex between"><h3 style="margin:0">Notifications sur téléphone et ordinateur</h3><span class="chip sky" id="ps-count">…</span></div>
+  A.notifications = q => { setTimeout(pushStatsLoad, 0); const auto = Q.settings().pushAuto !== false; const APPSTATS = SERVER ? appStatsHTML() : '';
+    return APPSTATS + `<div class="panel" style="border-color:#D6CFE4"><div class="flex between"><h3 style="margin:0">Notifications sur téléphone et ordinateur</h3><span class="chip sky" id="ps-count">…</span></div>
       <p class="small muted">Les visiteurs et membres qui ont installé l’application ou cliqué sur « 🔔 Notifications » reçoivent ces messages, même application fermée.</p>
       <label class="check"><input type="checkbox" data-act-change="push-auto" ${auto ? 'checked' : ''}> Envoyer automatiquement une notification à chaque nouvelle actualité ou nouvel événement publié (congrès, formation, webinaire…)</label>
       <div class="row2 mt"><div class="field"><label for="ps-title">Titre</label><input id="ps-title" maxlength="80" placeholder="Ex. : Inscriptions ouvertes — ICC 2027"></div><div class="field"><label for="ps-url">Lien à l’ouverture</label><input id="ps-url" value="/" placeholder="/#/actualites ou /icc#inscription"></div></div>
@@ -4121,7 +4218,7 @@ route('/evenements', V.events); route('/evenement/:id', V.event); route('/calend
 route('/icc2027', V.icc); route('/icc-go/:k', V.iccGo);
 route('/congres', V.congresses); route('/congres/:id', V.congress);
 route('/formations', V.trainings); route('/webinaires', V.webinars);
-route('/adhesion', V.membership); route('/adhesion/entreprise', V.companyForm); route('/adhesion/formulaire', V.memberForm, { auth: 1 });
+route('/adhesion', V.membership); route('/adhesion/entreprise', V.companyForm); route('/entreprise/suivi/:id/:key', V.coTrack); route('/adhesion/formulaire', V.memberForm, { auth: 1 });
 route('/activer/:token', V.activate); route('/connexion', V.login); route('/inscription', V.signup);
 route('/revue', V.revue); route('/revue/:id', V.revueArt); route('/actualites', V.news); route('/actualite/:id', V.article);
 route('/mediatheque', V.media); route('/album/:id', V.album);

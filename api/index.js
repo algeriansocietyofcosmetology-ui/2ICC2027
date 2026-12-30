@@ -225,7 +225,88 @@ async function servePdf(req, res, q) {
   return res.status(200).send(buf);
 }
 
+
+/* =====================================================================
+   PORTAIL SPONSORS : compte sponsor, composition du palier, choix des stands sur le plan, contrat
+   ===================================================================== */
+const KSP = { acc: `${NS}:spacc`, stands: `${NS}:stands` };
+const SP_LOCKED = ['Confirmée', 'Payée', 'Annulée'];
+const spHash = (pwd, salt) => crypto.scryptSync(String(pwd), salt, 32).toString('hex');
+function spTokenMake(acc) { const p = Buffer.from(JSON.stringify({ k: 'sp', aid: acc.id, sid: acc.sponsorId, email: acc.email, exp: Date.now() + 12 * 3600e3 })).toString('base64url'); return 'sp.' + p + '.' + sign('sp.' + p); }
+function spAuth(t) { const m = /^sp\.([^.]+)\.([^.]+)$/.exec(String(t || '')); if (!m) fail('Connectez-vous à votre espace sponsor.');
+  const a = Buffer.from(sign('sp.' + m[1])), b = Buffer.from(m[2]); if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) fail('Session expirée : reconnectez-vous.');
+  const o = JSON.parse(Buffer.from(m[1], 'base64url').toString()); if (o.k !== 'sp' || Date.now() > o.exp) fail('Session expirée : reconnectez-vous.'); return o; }
+const spGetRec = async id => parse(await db().hget(K.sponreq, String(id)));
+const spPutRecS = async r => { r.at = new Date().toISOString(); await db().hset(K.sponreq, { [r.id]: JSON.stringify(r) }); return r; };
+async function spCatData() { const d = parse(await db().get(K.spons)) || {}; return { d, c: PROG.spCat(d.catalog) }; }
+async function standMap() { return Object.fromEntries(Object.entries(hObj(await db().hgetall(KSP.stands) || {})).map(([k, v]) => [k, parse(v) || {}])); }
+function spPublicRec(r) { const o = { ...r }; delete o.notes; delete o.paid; delete o.paidDate; delete o.payMode; delete o.by; return o; }
+async function spMeData(o) { const [r, { d, c }, M, C] = await Promise.all([spGetRec(o.sid), spCatData(), standMap(), store.getCongress()]); if (!r) fail('Fiche sponsor introuvable : contactez le comité d’organisation.');
+  const occ = {}; Object.keys(PROG.STAND_PLAN.stands).forEach(id => { const x = M[id]; occ[id] = !x || !x.sid ? 'libre' : x.sid === r.id ? 'moi' : x.sid === '__bloc' ? 'bloque' : 'pris'; });
+  const cg = PROG.fixVenue(C || PROG.defaultCongress());
+  return { sponsor: spPublicRec(r), catalog: { periods: c.periods, options: c.options, tiers: c.tiers }, current: (PROG.spPeriodOf(c) || {}).id, contract: d.contract || null, occ, need: PROG.standNeed(c, r.sel, r.standsNeed), standChoice: !!r.standChoice, locked: SP_LOCKED.includes(r.status),
+    congress: { name: cg.name, short: cg.short, days: cg.days, city: cg.city || 'Alger', venue: cg.venue || '' } }; }
+async function spContractNo(r, d) { if (r.contractNo) return; const pre = ((d.contract || {}).prefix) || 'ASCo/ICC27/SP'; const all = Object.values(hObj(await db().hgetall(K.sponreq) || {})).map(parse).filter(Boolean); let mx = 0;
+  all.forEach(x => { const m = /(\d+)\s*$/.exec(x.contractNo || ''); if (m) mx = Math.max(mx, +m[1]); }); r.contractNo = pre + '/' + String(mx + 1).padStart(3, '0'); r.contractDate = new Date().toISOString().slice(0, 10); }
+async function spMail(to, subject, text) { try { await abstractsCall('programmeMail', to, subject, text); return true; } catch (e) { console.error('mail sponsor', e.message); return false; } }
+const SPONSOR_API = {
+  spAccCreate: async (ctx, x) => { await rateLimit(ctx.ip, 'spacc', 6, 3600); x = x || {}; const { d, c } = await spCatData(); if (d.publicOpen === false) fail('Les inscriptions des sponsors en ligne sont fermées. Contactez le comité d’organisation.');
+    const r = PROG.cleanSponsorRequest(Object.assign({}, x, { sel: { surface: 's6' } }), c); const pwd = String(x.password || '');
+    if (pwd.length < 8 || !/[A-Za-z]/.test(pwd) || !/\d/.test(pwd)) fail('Mot de passe : 8 caractères au moins, avec des lettres et des chiffres.');
+    if (await db().hget(KSP.acc, r.email)) fail('Un compte sponsor existe déjà avec cette adresse e-mail : connectez-vous.');
+    const sid = 'SP' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'), salt = crypto.randomBytes(16).toString('hex');
+    const acc = { id: 'SA' + crypto.randomBytes(6).toString('hex'), email: r.email, salt, ph: spHash(pwd, salt), sponsorId: sid, created: new Date().toISOString() };
+    const rec = Object.assign(r, { id: sid, num: 'SP-' + String(await db().incr(K.sponseq)).padStart(3, '0'), status: 'Compte créé', date: new Date().toISOString().slice(0, 10), sel: {}, tier: '', total: 0, source: 'compte sponsor', accountId: acc.id, stands: [], standChoice: false });
+    if (!(await db().hsetnx(KSP.acc, acc.email, JSON.stringify(acc)))) fail('Un compte sponsor existe déjà avec cette adresse e-mail : connectez-vous.');
+    await spPutRecS(rec); const C = PROG.fixVenue(await store.getCongress() || PROG.defaultCongress());
+    spMail(acc.email, `Votre espace sponsor – ${C.short}`, `Bonjour ${r.contact},\n\nL'espace sponsor de ${r.company} pour le ${C.name} est créé (dossier ${rec.num}).\n\nConnectez-vous pour composer votre palier, choisir vos stands sur le plan et télécharger votre contrat :\n${ctx.site}/icc#sponsors\n\nIdentifiant : ${acc.email}\n\nLe comité d'organisation`);
+    return { token: spTokenMake(acc), num: rec.num }; },
+  spLogin: async (ctx, email, pwd) => { await rateLimit(ctx.ip, 'splogin', 12, 900); const acc = parse(await db().hget(KSP.acc, String(email || '').trim().toLowerCase()));
+    if (!acc || spHash(pwd || '', acc.salt) !== acc.ph) fail('E-mail ou mot de passe incorrect.'); return { token: spTokenMake(acc) }; },
+  spMe: async (ctx, tok) => spMeData(spAuth(tok)),
+  spSaveComp: async (ctx, tok, x) => { const o = spAuth(tok); await rateLimit(ctx.ip, 'spcomp', 40, 3600); const r = await spGetRec(o.sid); if (!r) fail('Fiche introuvable.'); if (SP_LOCKED.includes(r.status)) fail('Votre dossier est confirmé : contactez le comité pour toute modification.');
+    const { d, c } = await spCatData(); x = x || {}; const clean = PROG.cleanSponsorRequest(Object.assign({}, r, { tier: x.tier, sel: x.sel }), c), pe = PROG.spPeriodOf(c) || {};
+    const prevNeed = PROG.standNeed(c, r.sel, r.standsNeed); r.tier = clean.tier; r.sel = clean.sel; r.period = pe.id; r.total = PROG.spQuote(c, r.sel, pe.id).total; r.compAt = new Date().toISOString(); r.status = r.status === 'Compte créé' ? 'Reçue' : 'Modifié';
+    const need = PROG.standNeed(c, r.sel, r.standsNeed);
+    if (need !== prevNeed && (r.stands || []).length) { const M = await standMap(); for (const id of r.stands) if (M[id] && M[id].sid === r.id) await db().hdel(KSP.stands, id); r.stands = []; r.emplacements = ''; r.standsAt = ''; }
+    if (!need || !r.standChoice) await spContractNo(r, d);
+    await spPutRecS(r); return spMeData(o); },
+  spInfo: async (ctx, tok, x) => { const o = spAuth(tok); const r = await spGetRec(o.sid); if (!r) fail('Fiche introuvable.'); x = x || {}; const s = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+    ['company', 'brand', 'legalForm', 'address', 'rc', 'nif', 'rep', 'repTitle', 'contact', 'fonction', 'phone', 'site', 'secteur'].forEach(k => { if (k in x) r[k] = s(x[k], k === 'address' ? 300 : 160); });
+    if (!r.company) fail('Indiquez la raison sociale.'); if (!r.contractNo && r.compAt) { const { d, c } = await spCatData(); if (!PROG.standNeed(c, r.sel, r.standsNeed) || !r.standChoice || (r.stands || []).length) await spContractNo(r, d); } await spPutRecS(r); return spMeData(o); },
+  spPickStands: async (ctx, tok, ids) => { const o = spAuth(tok); await rateLimit(ctx.ip, 'sppick', 30, 3600); const r = await spGetRec(o.sid); if (!r) fail('Fiche introuvable.');
+    if (SP_LOCKED.includes(r.status)) fail('Votre dossier est confirmé : contactez le comité pour changer d’emplacement.'); if (!r.compAt) fail('Validez d’abord la composition de votre palier.'); if (!r.standChoice) fail('Le choix de votre stand vous sera communiqué dans les plus brefs délais par le comité d’organisation.');
+    const { d, c } = await spCatData(), need = PROG.standNeed(c, r.sel, r.standsNeed); if (!need) fail('Votre composition ne comprend pas de stand.');
+    const L = PROG.standsCheck(ids, need), M = await standMap(), busy = L.filter(id => M[id] && M[id].sid && M[id].sid !== r.id);
+    if (busy.length) fail('Déjà réservé(s) : ' + busy.join(', ') + '. Choisissez d’autres stands.');
+    const got = [];
+    for (const id of L) { if (M[id] && M[id].sid === r.id) continue; const ok = await db().hsetnx(KSP.stands, id, JSON.stringify({ sid: r.id, at: new Date().toISOString(), by: 'sponsor' }));
+      if (!ok) { for (const g of got) await db().hdel(KSP.stands, g); fail('Le stand ' + id + ' vient d’être réservé par un autre sponsor : choisissez-en un autre.'); } got.push(id); }
+    for (const id of (r.stands || [])) if (!L.includes(id) && M[id] && M[id].sid === r.id) await db().hdel(KSP.stands, id);
+    r.stands = L; r.emplacements = L.join(', '); r.standsAt = new Date().toISOString(); if (r.status === 'Reçue' || r.status === 'Modifié') r.status = 'En cours'; await spContractNo(r, d); await spPutRecS(r);
+    const C = PROG.fixVenue(await store.getCongress() || PROG.defaultCongress()); spMail(r.email, `Stands réservés ${r.emplacements} – ${C.short}`, `Bonjour ${r.contact},\n\nVos stands ${r.emplacements} sont réservés pour ${r.company} (contrat ${r.contractNo}).\nTéléchargez votre contrat depuis votre espace sponsor : ${ctx.site}/icc#sponsors\n\nLa réservation devient définitive à la signature du contrat et au règlement.\n\nLe comité d'organisation`);
+    return spMeData(o); },
+  spRelease: async (ctx, tok) => { const o = spAuth(tok); const r = await spGetRec(o.sid); if (!r) fail('Fiche introuvable.'); if (SP_LOCKED.includes(r.status)) fail('Dossier confirmé : contactez le comité.'); if (!r.standChoice) fail('Contactez le comité d’organisation pour modifier votre emplacement.'); const M = await standMap();
+    for (const id of (r.stands || [])) if (M[id] && M[id].sid === r.id) await db().hdel(KSP.stands, id); r.stands = []; r.emplacements = ''; r.standsAt = ''; await spPutRecS(r); return spMeData(o); },
+  spPwdReset: async (ctx, email) => { await rateLimit(ctx.ip, 'sprst', 5, 3600); email = String(email || '').trim().toLowerCase(); const acc = parse(await db().hget(KSP.acc, email)); if (!acc) return { ok: true };
+    const t = crypto.randomBytes(18).toString('base64url'); await db().set(`${NS}:sprst:${t}`, acc.email, { ex: 7200 }); await spMail(acc.email, 'Réinitialisation du mot de passe – espace sponsor', `Bonjour,\n\nPour choisir un nouveau mot de passe (lien valable 2 heures) :\n${ctx.site}/icc#sponsors/reset/${t}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.`); return { ok: true }; },
+  spPwdSet: async (ctx, t, pwd) => { await rateLimit(ctx.ip, 'sprst2', 10, 3600); const email = await db().get(`${NS}:sprst:${String(t || '').slice(0, 60)}`); if (!email) fail('Lien expiré : refaites une demande.');
+    if (String(pwd || '').length < 8 || !/[A-Za-z]/.test(pwd) || !/\d/.test(pwd)) fail('Mot de passe : 8 caractères au moins, avec des lettres et des chiffres.'); const acc = parse(await db().hget(KSP.acc, String(email)));
+    acc.salt = crypto.randomBytes(16).toString('hex'); acc.ph = spHash(pwd, acc.salt); await db().hset(KSP.acc, { [acc.email]: JSON.stringify(acc) }); await db().del(`${NS}:sprst:${t}`); return { token: spTokenMake(acc) }; }
+};
+const SPONSOR_ADMIN = {
+  standsAll: async () => standMap(),
+  standSet: async (a, id, target) => { id = String(id || '').toUpperCase(); if (!PROG.STAND_PLAN.stands[id]) fail('Stand inconnu.'); target = String(target || ''); const M = await standMap(), prev = M[id] && M[id].sid;
+    if (prev && prev !== '__bloc' && prev !== target) { const pr = await spGetRec(prev); if (pr) { pr.stands = (pr.stands || []).filter(x => x !== id); pr.emplacements = pr.stands.join(', '); await spPutRecS(pr); } }
+    if (!target) await db().hdel(KSP.stands, id);
+    else { if (target !== '__bloc') { const r = await spGetRec(target); if (!r) fail('Sponsor introuvable.'); r.stands = [...new Set([...(r.stands || []), id])].sort(); r.emplacements = r.stands.join(', '); r.standsAt = r.standsAt || new Date().toISOString(); await spPutRecS(r); }
+      await db().hset(KSP.stands, { [id]: JSON.stringify({ sid: target, at: new Date().toISOString(), by: a }) }); }
+    await store.addAudit({ at: new Date().toISOString(), by: a, action: 'stand', target: 'stand', label: id + ' → ' + (target === '__bloc' ? 'bloqué' : target || 'libre'), changes: [] }); return standMap(); },
+  spAccounts: async () => Object.values(hObj(await db().hgetall(KSP.acc) || {})).map(parse).filter(Boolean).map(x => ({ email: x.email, sponsorId: x.sponsorId, created: x.created }))
+};
+
 const PUBLIC = {
+  ...SPONSOR_API,
   getPublic: async () => { const d = await svc.getPublic(); d.congress.codeRequired = !!process.env.PROPOSAL_CODE;
     const m = d.congress.pdfPublic ? await pdfMeta() : null; d.congress.pdf = m ? { at: m.at, size: m.size } : null; return d; },
   submitProposal: async (ctx, input, code) => {
@@ -281,6 +362,7 @@ const PUBLIC = {
   }
 };
 const ADMIN = {
+  ...SPONSOR_ADMIN,
   getState: (a) => svc.getState(300),
   saveCongress: (a, c) => svc.saveCongress(a, c),
   saveSession: (a, s, v) => svc.saveSession(a, s, v),
@@ -327,7 +409,7 @@ const ADMIN = {
   sponPut: async (a, rec) => { const v = clipData(rec || {}, 0); if (!v.id || !/^[A-Za-z0-9_-]{1,40}$/.test(v.id)) fail('Sponsor invalide.');
     if (!v.num) v.num = 'SP-' + String(await db().incr(K.sponseq)).padStart(3, '0'); v.at = new Date().toISOString(); v.by = a; const j = JSON.stringify(v); if (j.length > 30000) fail('Fiche sponsor trop volumineuse.');
     await db().hset(K.sponreq, { [v.id]: j }); return v; },
-  sponDel: async (a, id) => { await db().hdel(K.sponreq, String(id || '')); return true; },
+  sponDel: async (a, id) => { id = String(id || ''); const M = await standMap(); for (const [k, v] of Object.entries(M)) if (v && v.sid === id) await db().hdel(KSP.stands, k); await db().hdel(K.sponreq, id); return true; },
   /* Prospection des sponsors : entreprises ciblées, contacts, état, journal des échanges */
   prosAll: async () => hAll(K.prospects),
   prosPut: async (a, rec) => { const v = clipData(rec || {}, 0); if (!v.id || !/^[A-Za-z0-9_-]{1,40}$/.test(v.id)) fail('Prospect invalide.');

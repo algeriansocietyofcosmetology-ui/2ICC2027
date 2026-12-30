@@ -6,10 +6,10 @@
 <title>ICC 2027 · Congrès International de Cosmétologie</title>
 <meta name="description" content="2e Congrès International de Cosmétologie (ICC 2027) — Société Algérienne de Cosmétologie — 14 et 15 octobre 2027, Alger. Programme, soumission des résumés, inscriptions.">
 <meta name="theme-color" content="#3A2059">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="/asco.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/app/favicon-32.png">
 <link rel="icon" type="image/svg+xml" href="assets/app/icon.svg">
-<link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/assets/asco-app/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ICC 2027">
@@ -58,6 +58,16 @@ button,input,select,textarea{font:inherit;color:inherit}
 .stack{display:flex;flex-direction:column;gap:12px}
 
 /* masthead */
+.modes a.to-portal{font-weight:700;color:var(--accent,#8F267A);border-right:1px solid var(--line);margin-right:4px}
+.splan{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff}.splan svg{display:block;width:100%;min-width:980px;height:auto}
+.splan .stand{cursor:pointer;outline:none}.splan .stand rect{fill:#2EAD6B;fill-opacity:.32;stroke:#1E8A52;stroke-width:1.1}.splan .stand:hover rect,.splan .stand:focus rect{fill-opacity:.6;stroke-width:1.8}
+.splan .st-sel rect{fill:#E8A317;fill-opacity:.75;stroke:#9A6A00;stroke-width:1.8}.splan .st-moi rect{fill:#7B2F86;fill-opacity:.55;stroke:#4B1656;stroke-width:1.6}
+.splan .st-pris rect{fill:#8C8C8C;fill-opacity:.7;stroke:#555}.splan .st-pris{cursor:not-allowed}.splan .st-bloque rect{fill:#2B2B2B;fill-opacity:.75;stroke:#000}.splan .st-bloque{cursor:not-allowed}
+.splan .adm.st-pris,.splan .adm.st-bloque{cursor:pointer}.splan .stl{fill:#4B1656;font-weight:700;font-family:var(--f-ui,sans-serif);paint-order:stroke;stroke:#fff;stroke-width:2px}
+.lg{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px;border:1px solid #555}.lg-libre{background:rgba(46,173,107,.35)}.lg-sel{background:#E8A317}.lg-moi{background:rgba(123,47,134,.6)}.lg-pris{background:#8C8C8C}.lg-bloque{background:#2B2B2B}
+.spp-steps{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}.spp-step{flex:1;min-width:160px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:700;cursor:pointer;text-align:left;color:var(--ink)}.spp-step.on{border-color:var(--royal);box-shadow:inset 0 -3px 0 var(--royal)}.spp-step.ok{color:#1E8A52}.spp-step:disabled{opacity:.45;cursor:not-allowed}
+.spp-how{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}.spp-how .card{display:flex;flex-direction:column;gap:2px;padding:12px 14px}.spp-how .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--royal);color:#fff;margin-bottom:4px}
+@media (max-width:760px){.spp-grid{grid-template-columns:1fr!important}}
 .mast{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line);
   margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px))) calc(-1 * max(16px,env(safe-area-inset-right,0px)));
   padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
@@ -351,6 +361,7 @@ details.card>summary{cursor:pointer;list-style:revert}
     </a>
     <span class="demo" id="demoBadge" hidden>DÉMONSTRATION · données fictives</span>
     <nav class="modes" aria-label="Espace">
+      <a href="/" id="m-portal" class="to-portal" title="Revenir au portail de la Société Algérienne de Cosmétologie">← Portail ASCo</a>
       <button id="m-public" data-act="mode" data-v="public">Programme</button>
       <a href="soumission" id="m-abs">Soumettre<span class="lg"> un résumé</span></a>
       <button id="m-reg" data-act="mode" data-v="inscription">S'inscrire</button>
@@ -472,6 +483,24 @@ if(LIVE){
   api.prosDel=async id=>{ const m=ls.get("prospects")||{}; delete m[id]; ls.set("prospects",m); return true; };
   api.sponCatalog=async()=>{ const d=ls.get("sponsoring")||{}, c=P.spCat(d.catalog), cg=ls.get("congress")||P.defaultCongress(); return {catalog:{periods:c.periods,options:c.options,tiers:c.tiers},current:(P.spPeriodOf(c)||{}).id,open:d.publicOpen!==false,congress:{name:cg.name,short:cg.short,days:(cg.days||[]).map(x=>x.date),city:cg.city||"Alger"}}; };
   api.sponRequest=async x=>{ const d=ls.get("sponsoring")||{}, c=P.spCat(d.catalog), r=P.cleanSponsorRequest(x,c), pe=P.spPeriodOf(c)||{}, q=P.spQuote(c,r.sel,pe.id); const v=await api.sponPut(Object.assign(r,{id:"SP"+Date.now().toString(36),status:"Reçue",date:new Date().toISOString().slice(0,10),period:pe.id,total:q.total,source:"en ligne"})); return {num:v.num,total:q.total,period:pe.label,mailSent:false}; };
+  /* Démonstration locale du portail sponsors (comptes, stands) */
+  { const acc=()=>ls.get("spacc")||{}, stm=()=>ls.get("stands")||{}, rec=id=>(ls.get("sponreq")||{})[id];
+    const tokOf=a=>"demo-sp."+a.sponsorId, sidOf=t=>{ const m=/^demo-sp\.(.+)$/.exec(t||""); if(!m) throw new Error("Connectez-vous à votre espace sponsor."); return m[1]; };
+    const catD=()=>{ const d=ls.get("sponsoring")||{}; return {d,c:P.spCat(d.catalog)}; };
+    const me=async sid=>{ const r=rec(sid); if(!r) throw new Error("Session expirée : reconnectez-vous."); const {d,c}=catD(), M=stm(), occ={}; Object.keys(P.STAND_PLAN.stands).forEach(id=>{ const x=M[id]; occ[id]=!x?"libre":x.sid===sid?"moi":x.sid==="__bloc"?"bloque":"pris"; }); const cg=P.fixVenue(ls.get("congress")||P.defaultCongress());
+      return {sponsor:clone(r),catalog:{periods:c.periods,options:c.options,tiers:c.tiers},current:(P.spPeriodOf(c)||{}).id,contract:d.contract||null,occ,need:P.standNeed(c,r.sel,r.standsNeed),standChoice:!!r.standChoice,locked:["Confirmée","Payée","Annulée"].includes(r.status),congress:{name:cg.name,short:cg.short,days:cg.days,city:cg.city||"Alger",venue:cg.venue||""}}; };
+    const cno=r=>{ if(r.contractNo) return; const d=ls.get("sponsoring")||{}, pre=(d.contract||{}).prefix||"ASCo/ICC27/SP"; let mx=0; Object.values(ls.get("sponreq")||{}).forEach(x=>{ const m=/(\d+)\s*$/.exec(x.contractNo||""); if(m) mx=Math.max(mx,+m[1]); }); r.contractNo=pre+"/"+String(mx+1).padStart(3,"0"); r.contractDate=new Date().toISOString().slice(0,10); };
+    api.spAccCreate=async x=>{ const {c}=catD(), r=P.cleanSponsorRequest(Object.assign({},x,{sel:{surface:"s6"}}),c); if(String(x.password||"").length<8) throw new Error("Mot de passe : 8 caractères au moins."); const A=acc(); if(A[r.email]) throw new Error("Un compte existe déjà avec cette adresse : connectez-vous."); const id="SP"+Date.now().toString(36); const v=await api.sponPut(Object.assign(r,{id,status:"Compte créé",date:new Date().toISOString().slice(0,10),sel:{},tier:"",total:0,source:"compte sponsor",stands:[],standChoice:false})); A[r.email]={email:r.email,pwd:x.password,sponsorId:id}; ls.set("spacc",A); return {token:tokOf(A[r.email]),num:v.num}; };
+    api.spLogin=async(e,p)=>{ const a=acc()[String(e||"").trim().toLowerCase()]; if(!a||a.pwd!==p) throw new Error("E-mail ou mot de passe incorrect."); return {token:tokOf(a)}; };
+    api.spMe=async t=>me(sidOf(t));
+    api.spSaveComp=async(t,x)=>{ const sid=sidOf(t), r=rec(sid), {c}=catD(); const cl=P.cleanSponsorRequest(Object.assign({},r,{tier:x.tier,sel:x.sel}),c), pe=P.spPeriodOf(c)||{}, prev=P.standNeed(c,r.sel,r.standsNeed); Object.assign(r,{tier:cl.tier,sel:cl.sel,period:pe.id,total:P.spQuote(c,cl.sel,pe.id).total,compAt:new Date().toISOString(),status:r.status==="Compte créé"?"Reçue":"Modifié"}); const need=P.standNeed(c,r.sel,r.standsNeed); if(need!==prev&&(r.stands||[]).length){ const M=stm(); r.stands.forEach(id=>{ if(M[id]&&M[id].sid===sid) delete M[id]; }); ls.set("stands",M); r.stands=[]; r.emplacements=""; } if(!need||!r.standChoice) cno(r); await api.sponPut(r); return me(sid); };
+    api.spInfo=async(t,x)=>{ const sid=sidOf(t), r=rec(sid); Object.assign(r,x); if(!r.contractNo&&r.compAt){ const {c}=catD(); if(!P.standNeed(c,r.sel,r.standsNeed)||!r.standChoice||(r.stands||[]).length) cno(r); } await api.sponPut(r); return me(sid); };
+    api.spPickStands=async(t,ids)=>{ const sid=sidOf(t), r=rec(sid), {c}=catD(), need=P.standNeed(c,r.sel,r.standsNeed); if(!r.standChoice) throw new Error("Le choix de votre stand vous sera communiqué dans les plus brefs délais."); const L=P.standsCheck(ids,need), M=stm(); const busy=L.filter(id=>M[id]&&M[id].sid!==sid); if(busy.length) throw new Error("Déjà réservé(s) : "+busy.join(", ")); (r.stands||[]).forEach(id=>{ if(!L.includes(id)&&M[id]&&M[id].sid===sid) delete M[id]; }); L.forEach(id=>M[id]={sid,at:new Date().toISOString(),by:"sponsor"}); ls.set("stands",M); r.stands=L; r.emplacements=L.join(", "); if(["Reçue","Modifié"].includes(r.status)) r.status="En cours"; cno(r); await api.sponPut(r); return me(sid); };
+    api.spRelease=async t=>{ const sid=sidOf(t), r=rec(sid), M=stm(); (r.stands||[]).forEach(id=>{ if(M[id]&&M[id].sid===sid) delete M[id]; }); ls.set("stands",M); r.stands=[]; r.emplacements=""; await api.sponPut(r); return me(sid); };
+    api.spPwdReset=async()=>({ok:true}); api.spPwdSet=async()=>{ throw new Error("Indisponible en démonstration."); };
+    api.standsAll=async()=>stm();
+    api.standSet=async(id,target)=>{ const M=stm(), prev=M[id]&&M[id].sid, R=ls.get("sponreq")||{}; if(prev&&R[prev]){ R[prev].stands=(R[prev].stands||[]).filter(x=>x!==id); R[prev].emplacements=R[prev].stands.join(", "); } if(!target) delete M[id]; else { M[id]={sid:target,at:new Date().toISOString(),by:actor()}; if(R[target]&&target!=="__bloc"){ R[target].stands=[...new Set([...(R[target].stands||[]),id])].sort(); R[target].emplacements=R[target].stands.join(", "); } } ls.set("sponreq",R); ls.set("stands",M); return M; };
+  }
   api.attNotes=async()=>ls.get("attnote")||{};
   api.attNoteSet=async(k,id,t)=>{ const m=ls.get("attnote")||{}; if(t) m[k+":"+id]=t; else delete m[k+":"+id]; ls.set("attnote",m); return t; };
   api.attStatus=async()=>ls.get("attsent")||{};
@@ -1811,7 +1840,7 @@ const SP_CONTRACT_DEF=()=>({prefix:"ASCo/ICC27/SP",place:"Alger",signName:"Pr Yo
    {t:"Annulation",b:"En cas d'annulation par le Sponsor moins de trente jours avant le congrès, les sommes versées restent acquises à l'Organisateur. En cas d'annulation du congrès par l'Organisateur, les sommes versées sont intégralement remboursées."},
    {t:"Litiges",b:"Les parties s'efforcent de régler à l'amiable tout différend relatif à l'exécution du présent contrat. À défaut, le litige est porté devant les juridictions compétentes d'Alger."}],
   modalites:"payable à la signature du présent contrat."});
-const SP_STATUTS=["Reçue","Modifié","En cours","Confirmée","Payée","Annulée"], SP_STCLS={"Reçue":"st-a_valider","Modifié":"st-modifie","En cours":"st-valide","Confirmée":"st-publie","Payée":"st-publie","Annulée":"st-annule"};
+const SP_STATUTS=["Compte créé","Reçue","Modifié","En cours","Confirmée","Payée","Annulée"], SP_STCLS={"Compte créé":"st-a_valider","Reçue":"st-a_valider","Modifié":"st-modifie","En cours":"st-valide","Confirmée":"st-publie","Payée":"st-publie","Annulée":"st-annule"};
 const spD=()=>S.sp.d, spC=()=>P.spCat(spD().catalog);
 const spDA=n=>(+n||0).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g," ");
 const spPer=s=>s&&s.period||(P.spPeriodOf(spC(),s&&s.date)||{}).id;
@@ -1836,11 +1865,12 @@ function aSponsors(){
   if(!S.sp.ok){ spLoad(); return `<div><span class="eyebrow">Partenaires</span><h1 class="h1">Sponsors</h1></div><p class="small muted">Chargement…</p>`; }
   const d=spD(), c=spC(), cur=P.spPeriodOf(c)||{}, L=d.sponsors||[], act=L.filter(s=>s.status!=="Annulée");
   const tot=act.reduce((t,s)=>t+spAmount(s),0), paid=L.reduce((t,s)=>t+(+s.paid||0),0), m2=act.reduce((t,s)=>t+spQ(s).m2,0), bdg=act.reduce((t,s)=>t+spQ(s).badges,0);
-  const tabs=[["prospects","Prospection"],["agenda","Agenda des contacts"],["stats","Statistiques"],["list","Sponsors et contrats"],["catalog","Catalogue et tarifs"],["contract","Modèle de contrat"]];
+  const tabs=[["prospects","Prospection"],["agenda","Agenda des contacts"],["stats","Statistiques"],["list","Sponsors et contrats"],["plan","Plan des stands"],["catalog","Catalogue et tarifs"],["contract","Modèle de contrat"]];
   let body="";
   if(S.sp.view==="prospects") body=prView();
   if(S.sp.view==="agenda") body=prAgenda();
   if(S.sp.view==="stats") body=prStats();
+  if(S.sp.view==="plan") body=spStandsView();
   if(S.sp.view==="list"){ const f=S.sp.f, q=(f.q||"").toLowerCase(); const V=L.filter(s=>(!f.st||s.status===f.st)&&(!q||[s.num,s.company,s.brand,s.contact,s.email].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(b.num||"").localeCompare(String(a.num||"")));
     body=`<div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="sp-q" type="search" placeholder="N°, entreprise, contact…" value="${esc(f.q)}" style="max-width:260px">
       <select class="sel" id="sp-st" style="width:auto"><option value="">Tous les statuts</option>${SP_STATUTS.map(x=>`<option${f.st===x?" selected":""}>${x}</option>`).join("")}</select><span class="small muted">${V.length} / ${L.length}</span><span class="spacer"></span>
@@ -2123,6 +2153,10 @@ async function prAct(a,v,t){ const R=prS();
 
 async function spAct(a,v,t){ if(/^spr/.test(a)) return prAct(a,v,t); const d=spD();
   if(a==="spview"){ S.sp.view=v; render(); return; }
+  if(a==="spstclick") return spStandModal(v);
+  if(a==="spstcancel") return closeModal();
+  if(a==="spstreload"){ S.spst={}; render(); return; }
+  if(a==="spstsave"){ const to=$("#spst-to").value; try{ S.spst.map=await api.standSet(v,to); const dd=await api.sponGet(); spD().sponsors=(dd&&dd.sponsors)||spD().sponsors; closeAll(); toast("Stand "+v+" : "+(to==="__bloc"?"bloqué":to?"attribué":"libéré")+"."); render(); }catch(e){ toast(e.message); } return; }
   if(a==="spsave"){ try{ await spSave("Sponsoring enregistré."); render(); }catch(e){ toast(e.message); } return; }
   if(a==="spcatreset"){ if(!confirm("Remplacer le catalogue (périodes, options, paliers) par celui d'origine ?")) return; d.catalog=P.spCat(); S.sp.dirty=true; render(); return; }
   if(a==="spcatjson"){ const f=$("#sp-json"); f.value=""; f.onchange=async()=>{ const file=f.files[0]; if(!file) return; try{ const J=JSON.parse(await file.text()); const what=spImportJson(J); S.sp.dirty=true;
@@ -2139,41 +2173,118 @@ async function spAct(a,v,t){ if(/^spr/.test(a)) return prAct(a,v,t); const d=spD
     try{ if(a==="spgrid") await spGridPdf(); else if(a==="spquote") await spQuotePdf(v); else { await spContract(v); render(); } }catch(e){ toast(e.message,7000); } t.disabled=false; t.textContent=old; return; }
 }
 /* ---- Page publique « Devenir sponsor » ---- */
-function viewSponsorPublic(){ const st=S.spp=S.spp||{};
-  if(!st.data&&!st.loading){ st.loading=true; api.sponCatalog().then(x=>{ st.data=x; st.loading=false; const c=x.catalog; const t=c.tiers[Math.min(2,c.tiers.length-1)]; st.tier=t?t.id:""; st.sel=clone(t?t.comp:{}); st.f=st.f||{}; render(); }).catch(e=>{ st.loading=false; st.err=e.message; render(); }); }
-  if(!st.data) return `<div class="wrap" style="max-width:980px;padding:24px 16px"><p class="muted">${st.err?esc(st.err):"Chargement…"}</p></div>`;
-  const X=st.data, c=X.catalog, cur=c.periods.find(p=>p.id===X.current)||c.periods[0]||{}, q=P.spQuote(c,st.sel,cur.id);
-  if(st.done) return `<div class="wrap" style="max-width:760px;padding:24px 16px"><div class="card stack" style="text-align:center;padding:30px"><span class="eyebrow">ICC 2027 · Sponsoring</span><h1 class="h1">Demande envoyée</h1>
-      <p>Numéro de demande : <b class="mono">${esc(st.done.num)}</b></p><p>Total estimé : <b>${spDA(st.done.total)} DA</b> · période ${esc(st.done.period)}</p>
-      <p class="small muted">Un membre du comité d'organisation vous contactera pour confirmer la disponibilité et établir le contrat.${st.done.mailSent?" Un récapitulatif vous a été envoyé par e-mail.":""}</p>
-      <div><button class="btn ghost" data-act="sppnew">Nouvelle demande</button></div></div></div>`;
-  const F=st.f||{}, I=(k,l,o={})=>`<div${o.wide?' style="grid-column:1/-1"':""}><label class="lbl">${l}${o.req?' <span style="color:var(--crit)">*</span>':""}</label>${o.ta?`<textarea class="ta" rows="${o.rows||2}" data-spp="${k}">${esc(F[k]||"")}</textarea>`:`<input class="in" data-spp="${k}" type="${o.t||"text"}" value="${esc(F[k]||"")}"${o.ph?` placeholder="${esc(o.ph)}"`:""}>`}</div>`;
+/* ===================== Portail sponsors : compte, composition, choix des stands, contrat ===================== */
+const SPTOK="icc_sp_tok";
+const spTokGet=()=>{ try{ return localStorage.getItem(SPTOK)||""; }catch(e){ return ""; } };
+const spTokSet=t=>{ try{ t?localStorage.setItem(SPTOK,t):localStorage.removeItem(SPTOK); }catch(e){} };
+const PLAN=P.STAND_PLAN, PLAN_VB="365 18 1285 650";
+/* Plan interactif : occ = {id:'libre'|'moi'|'pris'|'bloque'} ; sel = stands en cours de sélection ; mode 'sponsor' ou 'admin' (labels = noms) */
+function standPlanSVG(occ,sel,opt={}){ sel=sel||[];
+  const R=Object.entries(PLAN.stands).map(([id,[x,y,w,h]])=>{ const o=occ[id]||"libre", on=sel.includes(id), cls="st-"+(on?"sel":o)+(opt.admin?" adm":"");
+    const lab=opt.labels&&opt.labels[id]; const fs=Math.min(w,h)>20?7:6;
+    return `<g class="stand ${cls}" data-act="${opt.act||"sppstand"}" data-v="${id}" tabindex="0" role="button" aria-label="Stand ${id}${o==="pris"?" (réservé)":o==="bloque"?" (indisponible)":on?" (sélectionné)":""}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"/>${lab?`<text x="${x+w/2}" y="${y+h+7}" text-anchor="middle" class="stl" style="font-size:${fs}px">${esc(lab)}</text>`:""}<title>Stand ${id} · ${P.standZone(id)} · ${PLAN.size}${o==="pris"?" · réservé":o==="bloque"?" · indisponible":o==="moi"?" · votre stand":""}${lab?" · "+esc(lab):""}</title></g>`; }).join("");
+  return `<div class="splan"><svg viewBox="${PLAN_VB}" xmlns="http://www.w3.org/2000/svg"><image href="assets/plan-stands.svg" x="0" y="0" width="${PLAN.w}" height="${PLAN.h}"/>${R}</svg></div>
+   <div class="row tiny" style="gap:14px;flex-wrap:wrap;margin-top:6px"><span><i class="lg lg-libre"></i> Disponible</span><span><i class="lg lg-sel"></i> ${opt.admin?"Sélection":"Votre sélection"}</span>${opt.admin?`<span><i class="lg lg-moi"></i> Attribué</span>`:`<span><i class="lg lg-moi"></i> Vos stands</span>`}<span><i class="lg lg-pris"></i> ${opt.admin?"Attribué à un autre":"Réservé"}</span><span><i class="lg lg-bloque"></i> Indisponible</span><span class="muted">Stands de ${PLAN.size} (6 m²) · hall H01–H34 · couloir C01–C18</span></div>`; }
+const SPP_STEPS=[["comp","1. Composition"],["stands","2. Emplacement"],["contrat","3. Contrat"]];
+function sppLoadMe(){ const st=S.spp; if(st.loading) return; st.loading=true;
+  api.spMe(st.tok).then(me=>{ sppApply(me); st.loading=false; render(); }).catch(e=>{ st.loading=false; if(/Session|Connectez/.test(e.message)){ spTokSet(""); st.tok=""; } st.err=e.message; render(); }); }
+function sppApply(me){ const st=S.spp; st.me=me; st.data={catalog:me.catalog}; const s=me.sponsor;
+  if(!st.selInit){ st.selInit=true; st.tier=s.tier||""; const c=me.catalog, t=c.tiers[Math.min(2,c.tiers.length-1)]; st.sel=s.sel&&Object.keys(s.sel).length?clone(s.sel):clone(t?t.comp:{}); if(!s.tier&&!(s.sel&&Object.keys(s.sel).length)&&t) st.tier=t.id; }
+  st.pick=(s.stands||[]).slice(); if(!st.step) st.step=!s.compAt?"comp":me.need&&me.standChoice&&!(s.stands||[]).length?"stands":"contrat"; }
+function viewSponsorPublic(){ const st=S.spp=S.spp||{}; st.f=st.f||{}; if(st.tok===undefined) st.tok=spTokGet();
+  if(st.reset) return sppResetView();
+  if(!st.tok) return sppLanding();
+  if(!st.me){ sppLoadMe(); return `<div class="wrap" style="max-width:980px;padding:24px 16px"><p class="muted">${st.err?esc(st.err):"Chargement de votre espace sponsor…"}</p></div>`; }
+  const me=st.me, s=me.sponsor, c=me.catalog, cur=c.periods.find(p=>p.id===me.current)||c.periods[0]||{}, lock=me.locked;
+  const done={comp:!!s.compAt,stands:!me.need||(s.stands||[]).length>0||!me.standChoice,contrat:!!s.contractNo};
+  const head=`<div class="card" style="background:var(--banner);color:#fff;border:0;padding:20px 24px"><div class="row" style="flex-wrap:wrap;gap:10px"><div><span class="eyebrow" style="color:var(--gold)">Espace sponsor · ${esc(me.congress.short||"ICC 2027")}</span><h1 class="h1" style="color:#fff;margin:4px 0">${esc(s.company)}</h1><div class="small" style="opacity:.9">Dossier ${esc(s.num||"")} · ${esc(s.contact||"")} · statut : <b>${esc(s.status||"")}</b>${s.contractNo?" · contrat "+esc(s.contractNo):""}</div></div><span class="spacer"></span><button class="btn ghost sm" data-act="sppout" style="color:#fff;border-color:rgba(255,255,255,.5)">Se déconnecter</button></div></div>
+   ${lock?`<div class="notice" style="margin-top:12px">Votre dossier est <b>${esc(s.status)}</b> : la composition et les emplacements ne sont plus modifiables en ligne. Contactez le comité d'organisation pour tout changement.</div>`:""}
+   <div class="spp-steps">${SPP_STEPS.map(([k,l],i)=>{ const en=k==="comp"||(k==="stands"&&done.comp&&me.need)||(k==="contrat"&&done.comp&&done.stands); return `<button class="spp-step${st.step===k?" on":""}${done[k]&&(k!=="stands"||me.need)?" ok":""}" data-act="sppstep" data-v="${k}" ${en?"":"disabled"}>${done[k]&&(k!=="stands"||me.need)?"✓ ":""}${l}${k==="stands"&&!me.need&&done.comp?" (sans stand)":k==="stands"&&me.need&&!me.standChoice&&done.comp?" (communiqué par le comité)":""}</button>`; }).join("")}</div>`;
+  let body="";
+  if(st.step==="comp"){ const q=P.spQuote(c,st.sel,cur.id), need=P.standNeed(c,st.sel);
+    body=`<p class="small muted" style="margin:0 0 10px">Période tarifaire en cours : <b>${esc(cur.label||"")}</b> (${esc(lgDate(cur.from))} – ${esc(lgDate(cur.to))}). Choisissez un palier ou composez votre offre à la carte, puis validez.</p>
+     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">${c.tiers.map(t=>{ const tq=P.spQuote(c,t.comp,cur.id); return `<button class="card" data-act="spptier" data-v="${esc(t.id)}" ${lock?"disabled":""} style="text-align:left;cursor:pointer;padding:12px${st.tier===t.id?";outline:2px solid var(--royal);background:var(--soft)":""}"><div style="font:700 16px var(--f-display);color:var(--royal)">${esc(t.name)}</div><ul class="tiny" style="margin:6px 0;padding-left:16px">${tq.lines.map(l=>`<li>${esc(l.label)}</li>`).join("")}</ul><div style="font:700 15px var(--f-display)">${spDA(tq.total)} DA</div></button>`; }).join("")}
+       <button class="card" data-act="spptier" data-v="" ${lock?"disabled":""} style="text-align:left;cursor:pointer;padding:12px${!st.tier?";outline:2px solid var(--royal);background:var(--soft)":""}"><div style="font:700 16px var(--f-display);color:var(--royal)">Sur mesure</div><div class="tiny muted">Composez librement avec les options ci-dessous.</div></button></div>
+     <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:14px" class="spp-grid"><div class="card stack" style="gap:10px"><b>Votre composition</b>
+      ${P.SP_KINDS.map(([k,kl])=>`<div><label class="lbl">${kl}</label><select class="sel" data-sppsel="${k}" ${lock?"disabled":""}>${(c.options[k]||[]).map(o=>`<option value="${esc(o.id)}"${st.sel[k]===o.id?" selected":""}>${esc(o.label)}${/none$/.test(o.id)?"":" — "+spDA(P.spOptPrice(c,k,o.id,cur.id))+" DA"}</option>`).join("")}</select></div>`).join("")}</div>
+      <div class="card stack" style="gap:6px;align-self:start"><b>Récapitulatif</b><table style="width:100%;font-size:13px">${q.lines.map(l=>`<tr><td class="muted">${esc(l.kindLabel)}</td><td>${esc(l.label)}</td><td class="mono" style="text-align:right">${spDA(l.price)}</td></tr>`).join("")}</table>
+       <div class="row" style="border-top:1px solid var(--line);padding-top:6px"><b>Total</b><span class="spacer"></span><b style="font:700 18px var(--f-display)">${spDA(q.total)} DA</b></div>
+       <div class="tiny muted">${need?`Surface : ${need} stand${need>1?"s":""} de ${PLAN.size} à choisir sur le plan à l'étape suivante.`:"Aucun stand dans cette composition."}</div>
+       ${lock?"":`<button class="btn" data-act="sppcomp" ${q.total?"":"disabled"}>${s.compAt?"Valider la nouvelle composition":"Valider ma composition"}</button>${s.compAt&&(s.stands||[]).length?`<div class="tiny muted">Si le nombre de stands change, vos emplacements actuels seront libérés.</div>`:""}`}</div></div>`; }
+  if(st.step==="stands"&&!me.standChoice){ const mine=s.stands||[];
+    body=`<div class="card stack" style="gap:8px;border-color:var(--gold)"><b style="font:700 17px var(--f-display);color:var(--royal)">Emplacement de votre stand</b><p style="margin:0">Le choix de votre stand vous sera communiqué dans les plus brefs délais par le comité d'organisation.</p>
+      <p class="small muted" style="margin:0">Votre composition comprend ${me.need} stand${me.need>1?"s":""} de ${PLAN.size}. ${mine.length?"":"Vous pouvez dès à présent télécharger votre contrat : l'emplacement y figure « à attribuer »."}</p>${mine.length?`<p class="small" style="margin:0">Emplacement attribué : <b>${esc(mine.join(", "))}</b></p>`:""}<div><button class="btn" data-act="sppstep" data-v="contrat">Aller au contrat</button></div></div>
+     ${mine.length?`<div style="margin-top:10px">${standPlanSVG(me.occ,[])}</div>`:""}`; }
+  else if(st.step==="stands"){ const need=me.need, pick=st.pick||[], ok=pick.length===need&&P.standsConnected(pick);
+    body=`<div class="row" style="flex-wrap:wrap;gap:10px;margin-bottom:8px"><div><b>Choisissez ${need} stand${need>1?"s":""} sur le plan</b><div class="small muted">Cliquez sur les stands disponibles. ${need>1?"Ils doivent être reliés entre eux : côte à côte, en vis-à-vis ou en angle, pour former un seul espace.":""}</div></div><span class="spacer"></span>
+      <div class="card" style="padding:8px 12px"><span class="small">Sélection : <b>${pick.length} / ${need}</b>${pick.length?" · "+esc(pick.join(", ")):""}</span>${pick.length>1&&!P.standsConnected(pick)?`<div class="tiny" style="color:var(--crit)">Stands non reliés : choisissez des stands voisins.</div>`:""}</div></div>
+     ${standPlanSVG(me.occ,pick)}
+     ${lock?"":`<div class="row" style="gap:8px;margin-top:10px"><button class="btn" data-act="sppstands" ${ok?"":"disabled"}>Valider mes emplacements</button>${pick.length?`<button class="btn ghost" data-act="sppclear">Effacer la sélection</button>`:""}${(s.stands||[]).length?`<button class="btn subtle" data-act="sppfree" style="color:var(--crit)">Libérer mes stands</button>`:""}</div>`}`; }
+  if(st.step==="contrat"){ const q=P.spQuote(c,s.sel||{},s.period||cur.id), F=s, I=(k,l,o={})=>`<div${o.wide?' style="grid-column:1/-1"':""}><label class="lbl">${l}${o.req?' <span style="color:var(--crit)">*</span>':""}</label><input class="in" data-sppi="${k}" value="${esc(F[k]||"")}" placeholder="${esc(o.ph||"")}"></div>`;
+    body=`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px" class="spp-grid"><div class="card stack" style="gap:8px"><b>Informations du contrat</b><div class="tiny muted">Elles figurent dans le contrat : vérifiez-les avant de le télécharger.</div><div class="fgrid">${I("company","Raison sociale",{req:1})+I("legalForm","Forme juridique",{ph:"SARL, SPA, EURL…"})+I("address","Adresse du siège",{wide:1})+I("rc","N° RC")+I("nif","NIF")+I("rep","Représentée par",{ph:"Nom du signataire"})+I("repTitle","Qualité du signataire",{ph:"Gérant, Directeur général…"})+I("contact","Personne à contacter")+I("phone","Téléphone")}</div>
+      <div><button class="btn subtle" data-act="sppinfo">Enregistrer les informations</button></div></div>
+     <div class="card stack" style="gap:8px;align-self:start"><b>Votre sponsoring</b><table style="width:100%;font-size:13px">${q.lines.map(l=>`<tr><td class="muted">${esc(l.kindLabel)}</td><td>${esc(l.label)}${l.kind==="surface"&&s.emplacements?` · <b>${esc(s.emplacements)}</b>`:""}</td><td class="mono" style="text-align:right">${spDA(l.price)}</td></tr>`).join("")}</table>
+      <div class="row" style="border-top:1px solid var(--line);padding-top:6px"><b>Total</b><span class="spacer"></span><b style="font:700 18px var(--f-display)">${spDA(q.total)} DA</b></div>
+      ${s.contractNo?`<div class="small">Contrat n° <b>${esc(s.contractNo)}</b>${s.emplacements?" · stands "+esc(s.emplacements):""}</div><button class="btn" data-act="sppcontract">⤓ Télécharger le contrat de sponsoring (PDF)</button><div class="tiny muted">Imprimez-le en deux exemplaires, signez, cachetez et remettez-les au comité d'organisation. La réservation devient définitive à la signature et au règlement.</div>`:`<div class="notice">Le contrat sera disponible dès que vos emplacements seront validés.</div>`}</div></div>`; }
+  return `<div class="wrap" style="max-width:1180px;padding:20px 16px 40px">${head}<div style="margin-top:14px">${body}</div></div>`; }
+function sppLanding(){ const st=S.spp;
+  if(!st.cat&&!st.catLoading){ st.catLoading=true; api.sponCatalog().then(x=>{ st.cat=x; st.catLoading=false; render(); }).catch(e=>{ st.catLoading=false; st.err=e.message; render(); }); }
+  const X=st.cat, c=X&&X.catalog, cur=c&&(c.periods.find(p=>p.id===X.current)||c.periods[0]), f=st.f||(st.f={}), mode=st.auth||"create";
+  const I=(k,l,o={})=>`<div${o.wide?' style="grid-column:1/-1"':""}><label class="lbl">${l}${o.req?' <span style="color:var(--crit)">*</span>':""}</label><input class="in" type="${o.t||"text"}" data-spp="${k}" value="${o.t==="password"?"":esc(f[k]||"")}" autocomplete="${o.ac||"off"}"></div>`;
   return `<div class="wrap" style="max-width:1080px;padding:20px 16px 40px">
-   <div class="card" style="background:var(--banner);color:#fff;border:0;padding:26px 28px"><span class="eyebrow" style="color:var(--gold)">Partenariats · ICC 2027</span><h1 class="h1" style="color:#fff;margin:4px 0">Devenir sponsor</h1>
-     <p style="margin:0;opacity:.9">${esc(X.congress.name||"")} — ${esc(attDates(X.congress.days))}, ${esc(X.congress.city||"Alger")}. Composez votre visibilité : choisissez un palier ou des options à la carte, puis envoyez votre demande.</p></div>
-   <h2 class="h2" style="margin:22px 0 8px">Périodes tarifaires</h2>
-   <div class="row" style="gap:10px;flex-wrap:wrap">${c.periods.map(p=>`<div class="card" style="flex:1;min-width:200px;padding:12px 14px${p.id===cur.id?";outline:2px solid var(--royal)":";opacity:.8"}"><div class="row"><b>${esc(p.label)}</b><span class="spacer"></span>${p.id===cur.id?`<span class="pill st-publie">En cours</span>`:""}</div>
-     <div class="tiny muted">${esc(lgDate(p.from))} – ${esc(lgDate(p.to))}</div><div class="small" style="margin-top:6px">${(p.advantages||[]).map(a=>`<span>${esc(a)}</span>`).join(" · ")}</div></div>`).join("")}</div>
-   <h2 class="h2" style="margin:22px 0 8px">Paliers</h2>
-   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${c.tiers.map(t=>{ const tq=P.spQuote(c,t.comp,cur.id); return `<button class="card" data-act="spptier" data-v="${esc(t.id)}" style="text-align:left;cursor:pointer;padding:14px${st.tier===t.id?";outline:2px solid var(--royal);background:var(--soft)":""}">
-     <div style="font:700 17px var(--f-display);color:var(--royal)">${esc(t.name)}</div><div class="tiny muted" style="min-height:30px">${esc(t.description||"")}</div>
-     <ul class="small" style="margin:8px 0;padding-left:16px">${tq.lines.map(l=>`<li>${esc(l.label)}</li>`).join("")}</ul><div style="font:700 16px var(--f-display)">${spDA(tq.total)} DA</div><div class="tiny muted">${esc(cur.label||"")}</div></button>`; }).join("")}
-     <button class="card" data-act="spptier" data-v="" style="text-align:left;cursor:pointer;padding:14px${!st.tier?";outline:2px solid var(--royal);background:var(--soft)":""}"><div style="font:700 17px var(--f-display);color:var(--royal)">Sur mesure</div><div class="tiny muted">Composez librement vos options ci-dessous.</div></button></div>
-   <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:18px" class="spp-grid">
-    <div class="card stack" style="gap:10px"><b>Votre composition</b>
-      ${P.SP_KINDS.map(([k,kl])=>`<div><label class="lbl">${kl}</label><select class="sel" data-sppsel="${k}">${(c.options[k]||[]).map(o=>`<option value="${esc(o.id)}"${st.sel[k]===o.id?" selected":""}>${esc(o.label)}${/none$/.test(o.id)?"":" — "+spDA(P.spOptPrice(c,k,o.id,cur.id))+" DA"}</option>`).join("")}</select>${(()=>{ const o=P.spOpt(c,k,st.sel[k]); return o&&o.description?`<div class="tiny muted">${esc(o.description)}</div>`:""; })()}</div>`).join("")}</div>
-    <div class="card stack" style="gap:6px;align-self:start;position:sticky;top:80px"><b>Récapitulatif</b><div class="tiny muted">Palier : ${esc(st.tier?(c.tiers.find(t=>t.id===st.tier)||{}).name:"Sur mesure")} · période ${esc(cur.label||"")}</div>
-      <table style="width:100%;font-size:13px">${q.lines.map(l=>`<tr><td class="muted">${esc(l.kindLabel)}</td><td>${esc(l.label)}</td><td class="mono" style="text-align:right;white-space:nowrap">${spDA(l.price)}</td></tr>`).join("")||`<tr><td class="muted">Aucune prestation choisie.</td></tr>`}</table>
-      <div class="row" style="border-top:1px solid var(--line);padding-top:6px"><b>Total estimé</b><span class="spacer"></span><b style="font:700 18px var(--f-display)">${spDA(q.total)} DA</b></div><div class="tiny muted">Montants en dinars algériens, selon la période tarifaire en cours. Confirmation après validation par le comité.</div></div></div>
-   <div class="card stack" style="gap:10px;margin-top:14px"><b>Vos coordonnées</b><div class="fgrid">${I("company","Entreprise",{req:1})+I("brand","Marque")+I("contact","Personne à contacter",{req:1})+I("fonction","Fonction")+I("phone","Téléphone",{req:1,t:"tel"})+I("email","E-mail",{req:1,t:"email"})+I("address","Adresse",{wide:1})+I("site","Site web")+I("secteur","Secteur d'activité")+I("nif","NIF")+I("publicCible","Public cible",{ph:"Pharmaciens, dermatologues…"})+I("themes","Produits ou thèmes à mettre en avant",{ta:1,wide:1})+I("notes","Message",{ta:1,wide:1,rows:3})}</div>
-     ${X.open?`<div class="row"><span class="small muted">Les champs marqués * sont obligatoires.</span><span class="spacer"></span><button class="btn" data-act="sppsend"${q.total?"":" disabled"}>Envoyer ma demande</button></div>`:`<div class="notice">Les demandes en ligne sont fermées. Contactez le comité d'organisation.</div>`}</div></div>`;
-}
+   <div class="card" style="background:var(--banner);color:#fff;border:0;padding:26px 28px"><span class="eyebrow" style="color:var(--gold)">Partenariats · ICC 2027</span><h1 class="h1" style="color:#fff;margin:4px 0">Espace sponsors</h1>
+    <p style="margin:0;opacity:.9">${X?esc(X.congress.name||"")+" — "+esc(attDates(X.congress.days))+", "+esc(X.congress.city||"Alger")+". ":""}Créez votre compte, composez votre palier, choisissez vos stands sur le plan du hall et téléchargez votre contrat de sponsoring.</p></div>
+   <div class="spp-how">${[["1","Créer votre compte","Entreprise, contact et mot de passe."],["2","Composer votre palier","Palier OLEA à OPUNTIA ou offre sur mesure."],["3","Choisir vos stands","Sur le plan interactif, selon votre surface."],["4","Télécharger le contrat","Prérempli avec toutes vos informations."]].map(x=>`<div class="card"><b class="n">${x[0]}</b><b>${x[1]}</b><span class="tiny muted">${x[2]}</span></div>`).join("")}</div>
+   <div style="display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:14px;margin-top:14px" class="spp-grid">
+    <div class="card stack" style="gap:10px"><div class="row" style="gap:6px"><button class="btn sm ${mode==="create"?"":"ghost"}" data-act="sppauth" data-v="create">Créer un compte sponsor</button><button class="btn sm ${mode==="login"?"":"ghost"}" data-act="sppauth" data-v="login">J'ai déjà un compte</button></div>
+     ${mode==="login"?`<div class="fgrid">${I("lemail","E-mail",{req:1,t:"email",ac:"username",wide:1})+I("lpwd","Mot de passe",{req:1,t:"password",ac:"current-password",wide:1})}</div><div class="row"><button class="linkish small" data-act="sppforgot">Mot de passe oublié ?</button><span class="spacer"></span><button class="btn" data-act="spplogin">Se connecter</button></div>`
+      :`<div class="fgrid">${I("company","Entreprise",{req:1})+I("brand","Marque")+I("contact","Personne à contacter",{req:1})+I("fonction","Fonction")+I("phone","Téléphone",{req:1,t:"tel"})+I("email","E-mail professionnel",{req:1,t:"email",ac:"username"})+I("secteur","Secteur d'activité")+I("site","Site web")+I("password","Mot de passe",{req:1,t:"password",ac:"new-password"})+I("password2","Confirmer le mot de passe",{req:1,t:"password",ac:"new-password"})}</div>
+       <div class="row"><span class="tiny muted">8 caractères au moins, lettres et chiffres.</span><span class="spacer"></span><button class="btn" data-act="sppcreate" ${X&&X.open===false?"disabled":""}>Créer mon compte</button></div>${X&&X.open===false?`<div class="notice">Les inscriptions des sponsors en ligne sont fermées : contactez le comité d'organisation.</div>`:""}`}</div>
+    <div class="card stack" style="gap:8px"><b>Paliers ${cur?"· période "+esc(cur.label):""}</b>${c?c.tiers.map(t=>`<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0"><b style="color:var(--royal)">${esc(t.name)}</b><span class="tiny muted" style="margin-left:8px">${esc(P.spQuote(c,t.comp,cur.id).lines.map(l=>l.label).join(" · "))}</span><span class="spacer"></span><b class="mono">${spDA(P.spTierPrice(c,t.id,cur.id))} DA</b></div>`).join(""):`<p class="muted small">Chargement…</p>`}<div class="tiny muted">Offre sur mesure possible. Montants en dinars algériens.</div></div></div></div>`; }
+function sppResetView(){ return `<div class="wrap" style="max-width:520px;padding:30px 16px"><div class="card stack"><h1 class="h2">Nouveau mot de passe</h1><div><label class="lbl">Mot de passe</label><input class="in" type="password" id="spr-p" autocomplete="new-password"></div><div><label class="lbl">Confirmer</label><input class="in" type="password" id="spr-p2" autocomplete="new-password"></div><button class="btn" data-act="sppreset">Valider</button></div></div>`; }
+async function sppContract(){ const me=S.spp.me, keep=S.sp, keepPub=S.pub; S.sp={ok:true,d:{catalog:P.spCat(Object.assign({statuts:[],notes:[]},me.catalog)),contract:Object.assign(SP_CONTRACT_DEF(),me.contract||{}),publicOpen:true,sponsors:[clone(me.sponsor)]}};
+  if(!S.pub||!S.pub.congress) S.pub=Object.assign({},S.pub||{},{congress:me.congress}); try{ await spContract(me.sponsor.id); } finally{ S.sp=keep; if(keepPub!==S.pub&&!keepPub) S.pub=keepPub; } }
 async function sppAct(a,v,t){ const st=S.spp;
+  const busy=async(fn,msg)=>{ const old=t&&t.textContent; if(t){ t.disabled=true; t.textContent="…"; } try{ await fn(); if(msg) toast(msg); }catch(e){ toast(e.message,7000); } finally{ if(t&&document.body.contains(t)){ t.disabled=false; t.textContent=old; } } };
+  const rd=()=>{ $$("[data-spp]").forEach(el=>{ st.f=st.f||{}; st.f[el.dataset.spp]=el.value; }); };
+  if(a==="sppauth"){ rd(); st.auth=v; render(); return; }
+  if(a==="sppcreate"){ rd(); const f=st.f; if(f.password!==f.password2) return toast("Les deux mots de passe ne correspondent pas."); return busy(async()=>{ const r=await api.spAccCreate(f); st.tok=r.token; spTokSet(r.token); st.f={}; st.me=null; st.selInit=false; st.step=""; render(); window.scrollTo(0,0); },"Compte créé : composez maintenant votre palier."); }
+  if(a==="spplogin"){ rd(); return busy(async()=>{ const r=await api.spLogin(st.f.lemail,st.f.lpwd); st.tok=r.token; spTokSet(r.token); st.f={}; st.me=null; st.selInit=false; st.step=""; render(); }); }
+  if(a==="sppforgot"){ rd(); const em=st.f.lemail||prompt("Adresse e-mail du compte sponsor :"); if(!em) return; return busy(async()=>{ await api.spPwdReset(em); },"Si un compte existe, un e-mail de réinitialisation vient d'être envoyé."); }
+  if(a==="sppreset"){ if($("#spr-p").value!==$("#spr-p2").value) return toast("Les deux mots de passe ne correspondent pas."); return busy(async()=>{ const r=await api.spPwdSet(st.reset,$("#spr-p").value); st.reset=""; st.tok=r.token; spTokSet(r.token); st.me=null; location.hash="sponsors"; render(); },"Mot de passe modifié."); }
+  if(a==="sppout"){ spTokSet(""); S.spp={tok:""}; render(); return; }
+  if(a==="sppstep"){ st.step=v; render(); window.scrollTo(0,0); return; }
   if(a==="spptier"){ const c=st.data.catalog; st.tier=v; if(v){ const tt=c.tiers.find(x=>x.id===v); if(tt) st.sel=clone(tt.comp); } render(); return; }
-  if(a==="sppnew"){ st.done=null; st.f={}; render(); window.scrollTo(0,0); return; }
-  if(a==="sppsend"){ $$("[data-spp]").forEach(el=>st.f[el.dataset.spp]=el.value); t.disabled=true; const old=t.textContent; t.textContent="Envoi…";
-    try{ st.done=await api.sponRequest(Object.assign({},st.f,{tier:st.tier,sel:st.sel})); render(); window.scrollTo(0,0); }catch(e){ toast(e.message,7000); t.disabled=false; t.textContent=old; } return; }
+  if(a==="sppcomp") return busy(async()=>{ const me=await api.spSaveComp(st.tok,{tier:st.tier,sel:st.sel}); sppApply(me); st.step=me.need?"stands":"contrat"; render(); window.scrollTo(0,0); },"Composition validée.");
+  if(a==="sppstand"){ if(st.me.locked||!st.me.standChoice) return; const o=st.me.occ[v]; if(o==="pris"||o==="bloque") return toast(o==="pris"?"Ce stand est déjà réservé.":"Ce stand n'est pas disponible."); const need=st.me.need; let p=st.pick||[];
+    if(p.includes(v)) p=p.filter(x=>x!==v); else { if(p.length>=need){ if(need===1) p=[]; else return toast(`Vous avez déjà ${need} stands : retirez-en un avant d'en ajouter.`); } p=[...p,v];
+      if(p.length>1&&!P.standsConnected(p)) toast("Ce stand n'est pas relié à votre sélection : choisissez un stand voisin (côte à côte, en vis-à-vis ou en angle).",5000); }
+    st.pick=p; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
+  if(a==="sppclear"){ st.pick=[]; render(); return; }
+  if(a==="sppstands") return busy(async()=>{ const me=await api.spPickStands(st.tok,st.pick); sppApply(me); st.step="contrat"; render(); window.scrollTo(0,0); },"Emplacements réservés : votre contrat est disponible.");
+  if(a==="sppfree"){ if(!confirm("Libérer vos stands ? Ils redeviendront disponibles pour les autres sponsors.")) return; return busy(async()=>{ const me=await api.spRelease(st.tok); sppApply(me); render(); },"Stands libérés."); }
+  if(a==="sppinfo"){ const x={}; $$("[data-sppi]").forEach(el=>x[el.dataset.sppi]=el.value); return busy(async()=>{ const me=await api.spInfo(st.tok,x); sppApply(me); render(); },"Informations enregistrées."); }
+  if(a==="sppcontract"){ const x={}; $$("[data-sppi]").forEach(el=>x[el.dataset.sppi]=el.value); return busy(async()=>{ const me=await api.spInfo(st.tok,x); sppApply(me); await sppContract(); }); }
 }
+/* ---- Administration : attribution manuelle des stands ---- */
+function spStandsView(){ const st=S.spst=S.spst||{};
+  if(!st.map&&!st.loading){ st.loading=true; api.standsAll().then(m=>{ st.map=m||{}; st.loading=false; render(); }).catch(e=>{ st.loading=false; st.map={}; toast(e.message); render(); }); }
+  if(!st.map) return `<p class="small muted">Chargement du plan…</p>`;
+  const L=spD().sponsors||[], name=id=>{ const s=L.find(x=>x.id===id); return s?(s.brand||s.company||s.num):id; };
+  const occ={}, labels={}; Object.keys(PLAN.stands).forEach(id=>{ const x=st.map[id]; occ[id]=!x||!x.sid?"libre":x.sid==="__bloc"?"bloque":st.focus&&x.sid===st.focus?"moi":"pris"; if(x&&x.sid&&x.sid!=="__bloc") labels[id]=String(name(x.sid)).slice(0,14); });
+  const used=Object.values(st.map).filter(x=>x&&x.sid&&x.sid!=="__bloc").length, blk=Object.values(st.map).filter(x=>x&&x.sid==="__bloc").length, tot=Object.keys(PLAN.stands).length;
+  const bySp={}; Object.entries(st.map).forEach(([id,x])=>{ if(x&&x.sid&&x.sid!=="__bloc") (bySp[x.sid]=bySp[x.sid]||[]).push(id); });
+  const c=spC(), act=L.filter(s=>s.status!=="Annulée");
+  return `<div class="kpis"><div class="kpi"><b>${tot-used-blk}</b><span>Stands disponibles</span></div><div class="kpi"><b>${used}</b><span>Attribués</span></div><div class="kpi"><b>${blk}</b><span>Bloqués</span></div><div class="kpi"><b>${act.reduce((t,s)=>t+P.standNeed(c,s.sel||{},s.standsNeed),0)}</b><span>Stands demandés (sponsors actifs)</span></div></div>
+   <div class="card stack" style="gap:8px"><div class="row" style="flex-wrap:wrap;gap:8px"><b>Plan des stands</b><span class="tiny muted">Cliquez sur un stand pour l'attribuer, le libérer ou le bloquer.</span><span class="spacer"></span><label class="tiny">Surligner : <select class="sel" id="spst-focus" style="width:auto;min-height:30px"><option value="">—</option>${act.map(s=>`<option value="${esc(s.id)}"${st.focus===s.id?" selected":""}>${esc(s.company)}</option>`).join("")}</select></label><button class="btn ghost sm" data-act="spstreload">Actualiser</button></div>
+    ${standPlanSVG(occ,[],{admin:1,act:"spstclick",labels})}</div>
+   <div class="card"><b>Attribution par sponsor</b><table class="tbl" style="margin-top:8px"><thead><tr><th>Sponsor</th><th>Palier / surface</th><th>Stands demandés</th><th>Stands attribués</th><th title="ON : le sponsor choisit ses stands sur le plan. OFF : le choix lui sera communiqué par le comité.">Choix en ligne</th><th>Statut</th></tr></thead><tbody>${act.map(s=>{ const n=P.standNeed(c,s.sel||{},s.standsNeed), g=(bySp[s.id]||[]).sort(); return `<tr><td><b>${esc(s.company)}</b><div class="tiny muted">${esc(s.num||"")}${s.accountId?" · compte en ligne":""}</div></td><td class="small">${esc(spTierN(s.tier))} · ${esc((P.spOpt(c,"surface",(s.sel||{}).surface)||{}).label||"—")}</td><td>${n}</td><td>${g.length?esc(g.join(", ")):'<span class="muted">—</span>'}${n&&g.length!==n?` <span class="pill st-modifie">${g.length}/${n}</span>`:""}${g.length>1&&!P.standsConnected(g)?` <span class="pill st-annule">non reliés</span>`:""}</td><td><label class="sw-on" title="${s.standChoice?"Le sponsor peut choisir ses stands":"Le choix lui sera communiqué"}"><input type="checkbox" data-spchoice="${esc(s.id)}"${s.standChoice?" checked":""}${n?"":" disabled"}> <b class="tiny">${s.standChoice?"ON":"OFF"}</b></label></td><td><span class="pill ${SP_STCLS[s.status]||""}">${esc(s.status||"")}</span></td></tr>`; }).join("")||`<tr><td colspan="6" class="muted">Aucun sponsor.</td></tr>`}</tbody></table></div>`; }
+function spStandModal(id){ const st=S.spst, x=st.map[id], L=(spD().sponsors||[]).filter(s=>s.status!=="Annulée");
+  modal(`<div class="modal-h"><b>Stand ${esc(id)}</b> <span class="tiny muted">${P.standZone(id)} · ${PLAN.size}</span></div><div class="stack" style="padding:14px 18px;gap:10px">
+   <div class="small">Actuellement : <b>${!x||!x.sid?"disponible":x.sid==="__bloc"?"bloqué (indisponible)":esc((L.find(s=>s.id===x.sid)||{}).company||x.sid)}</b>${x&&x.by?` <span class="tiny muted">· ${esc(x.by)}, ${esc(fmtAt(x.at))}</span>`:""}</div>
+   <div><label class="lbl">Attribuer à</label><select class="sel" id="spst-to"><option value="">— Libre (disponible) —</option><option value="__bloc"${x&&x.sid==="__bloc"?" selected":""}>Bloqué / indisponible</option>${L.map(s=>`<option value="${esc(s.id)}"${x&&x.sid===s.id?" selected":""}>${esc(s.company)} (${esc(s.num||"")}${(s.stands||[]).length?" · "+esc(s.stands.join(", ")):""})</option>`).join("")}</select></div>
+   <div class="tiny muted">L'attribution manuelle met à jour la fiche du sponsor (emplacements du contrat). Les règles de voisinage ne s'appliquent pas à l'administration.</div>
+   <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn ghost" data-act="spstcancel">Annuler</button><button class="btn" data-act="spstsave" data-v="${esc(id)}">Enregistrer</button></div></div>`); }
 
 function aConfig(){
   const c=C();
@@ -2469,11 +2580,11 @@ const isStandalone=()=>{ try{ return matchMedia("(display-mode: standalone)").ma
 const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 let installEvt=null;
 window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); installEvt=e; if(S.mode==="public") render(); });
-window.addEventListener("appinstalled",()=>{ installEvt=null; try{ localStorage.setItem("fapprog_app_dismiss","1"); }catch(_){} toast("Application installée : retrouvez « ICC 2027 » sur votre écran d'accueil."); if(S.mode==="public") render(); });
+window.addEventListener("appinstalled",()=>{ installEvt=null; try{ localStorage.setItem("fapprog_app_dismiss","1"); }catch(_){} toast("Application ASCo installée : le congrès ICC 2027 y est accessible depuis le menu."); if(S.mode==="public") render(); });
 function installBanner(){
   if(isStandalone()) return ""; let dismissed=false; try{ dismissed=localStorage.getItem("fapprog_app_dismiss")==="1"; }catch(_){}
   if(dismissed||(!installEvt&&!isIOS())) return "";
-  return `<div class="appbar"><img src="assets/app/icon-192.png" alt=""><div class="t"><b>Installez l'application du congrès</b><span>Le programme sur votre écran d'accueil, consultable même sans connexion.</span></div>
+  return `<div class="appbar"><img src="/assets/asco-app/icon-192.png" alt=""><div class="t"><b>Installez l'application ASCo</b><span>Actualités, formations, adhésion et le congrès ICC 2027 sur votre écran d'accueil, avec notifications.</span></div>
     <button class="btn sm" data-act="install">Installer</button><button class="btn subtle sm" data-act="install-later" aria-label="Masquer">Plus tard</button></div>`; }
 function iosGuide(){
   modal(`<div class="stack"><h2 style="font-family:var(--f-display);font-size:20px;font-weight:600">Installer sur iPhone ou iPad</h2>
@@ -2761,6 +2872,8 @@ document.addEventListener("change",async e=>{
   if(e.target.dataset&&e.target.dataset.sppsel){ const st=S.spp; $$("[data-spp]").forEach(el=>st.f[el.dataset.spp]=el.value); st.sel[e.target.dataset.sppsel]=e.target.value; const tt=st.tier&&st.data.catalog.tiers.find(x=>x.id===st.tier); if(tt&&P.SP_KINDS.some(([k])=>tt.comp[k]!==st.sel[k])) st.tier=""; const y=window.scrollY; render(); window.scrollTo(0,y); return; }
   if(e.target.dataset&&e.target.dataset.spadv!=null){ spD().catalog.periods[+e.target.dataset.spadv].advantages=e.target.value.split(";").map(x=>x.trim()).filter(Boolean); S.sp.dirty=true; const x=$("#sp-dirty"); if(x) x.innerHTML=SP_DIRTY; return; }
   if(e.target.id==="sp-st"){ S.sp.f.st=e.target.value; render(); return; }
+  if(e.target.id==="spst-focus"){ S.spst.focus=e.target.value; render(); return; }
+  if(e.target.dataset&&e.target.dataset.spchoice){ const s=clone(spD().sponsors.find(x=>x.id===e.target.dataset.spchoice)); if(s){ s.standChoice=e.target.checked; try{ await spPutRec(s); toast(s.company+" : choix des stands "+(s.standChoice?"ouvert (ON)":"fermé (OFF)")+"."); render(); }catch(err){ toast(err.message); e.target.checked=!e.target.checked; } } return; }
   if(e.target.dataset&&e.target.dataset.sp){ const el=e.target, was=S.sp.dirty; spSetPath(el.dataset.sp,el.type==="checkbox"?el.checked:el.type==="number"?(el.value===""?"":+el.value):el.value); if(el.tagName==="SELECT"){ const y=window.scrollY; render(); window.scrollTo(0,y); return; } if(!was){ const x=$("#sp-dirty"); if(x) x.innerHTML=SP_DIRTY; } return; }
   if(e.target.id==="prop-open"){ (async()=>{ try{ const c=clone(C()); c.proposalsOpen=e.target.checked; await api.saveCongress(c); await reload(); toast(e.target.checked?"Formulaire ouvert aux présidents de section.":"Formulaire fermé."); }catch(err){ toast(err.message); } })(); return; }
   const id=e.target.id;
@@ -3226,7 +3339,7 @@ async function scanBadge(){
 (async()=>{
   if(!LIVE) await api._boot();
   const h=(location.hash||"").replace("#","");
-  if(h==="admin"||/^admin\/\w+$/.test(h)){ S.mode="admin"; const tb=h.split("/")[1]; if(tb&&TABS.some(t=>t[0]===tb)) S.tab=tb; } if(h==="proposer") S.mode="public"; if(h==="inscription") S.mode="inscription"; if(h==="sponsors") S.mode="sponsors";
+  if(h==="admin"||/^admin\/\w+$/.test(h)){ S.mode="admin"; const tb=h.split("/")[1]; if(tb&&TABS.some(t=>t[0]===tb)) S.tab=tb; } if(h==="proposer") S.mode="public"; if(h==="inscription") S.mode="inscription"; if(h==="sponsors") S.mode="sponsors"; if(/^sponsors\/reset\//.test(h)){ S.mode="sponsors"; S.spp={reset:h.split("/")[2]}; }
   { const q=new URLSearchParams(location.search); if(q.get("session")) S.openSes=q.get("session"); if(q.get("comite")) await loadComite(q.get("comite").trim()); else if(q.get("attestation")) await loadAttest("attest/"+q.get("attestation").trim()); else if(q.get("evaluation")) await loadEval("eval/"+q.get("evaluation").trim()); }
   if(/^eval\//.test(h)) await loadEval(h);
   if(/^attest\//.test(h)) await loadAttest(h);
