@@ -17,12 +17,12 @@ const parse = s => { if (s == null) return null; if (typeof s === 'object') retu
 const hObj = h => h || {};
 const today = () => new Date().toISOString().slice(0, 10);
 
-const COLS = ['users', 'members', 'memberships', 'companies', 'finances', 'articles', 'payments', 'registrations', 'certificates', 'events', 'news', 'documents', 'videos', 'albums', 'publications', 'partners', 'board', 'speakers', 'categories', 'notifications', 'newsletter', 'messages', 'auditLogs'];
+const COLS = ['users', 'members', 'memberships', 'companies', 'finances', 'articles', 'points', 'payments', 'registrations', 'certificates', 'events', 'news', 'documents', 'videos', 'albums', 'publications', 'partners', 'board', 'speakers', 'categories', 'notifications', 'newsletter', 'messages', 'auditLogs'];
 const OBJS = ['settings', 'pages', 'translations', 'meta'];
 const kc = c => `${NS}:c:${c}`, ko = o => `${NS}:o:${o}`, kb = id => `${NS}:b:${id}`, KEMAIL = `${NS}:email`;
 
 /* Droits de l'équipe : module → collections (miroir de MODULES / ROLES du portail) */
-const MODCOLS = { journal: ['articles', 'pages'], finance: ['finances'], bilan: [], companies: ['companies', 'payments'], requests: ['memberships', 'members'], members: ['members', 'memberships'], payments: ['payments', 'memberships'], categories: ['categories'], events: ['events'], registrations: ['registrations'], certificates: ['certificates'], speakers: ['speakers'],
+const MODCOLS = { points: ['points'], journal: ['articles', 'pages'], finance: ['finances'], bilan: [], companies: ['companies', 'payments'], requests: ['memberships', 'members'], members: ['members', 'memberships'], payments: ['payments', 'memberships'], categories: ['categories'], events: ['events'], registrations: ['registrations'], certificates: ['certificates'], speakers: ['speakers'],
   news: ['news'], documents: ['documents'], publications: ['publications'], videos: ['videos'], albums: ['albums'], partners: ['partners'], board: ['board'], content: ['pages'], notifications: ['notifications'], newsletter: ['newsletter'], messages: ['messages'],
   settings: ['settings', 'meta'], translations: ['translations'], users: ['users'], audit: ['auditLogs'], backup: COLS.concat(OBJS) };
 const ROLEMODS = { treasurer: ['dashboard', 'finance'], secretary: ['dashboard', 'bilan', 'mailing'], training: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'documents', 'notifications', 'icc'], events: ['dashboard', 'events', 'registrations', 'certificates', 'speakers', 'partners', 'albums', 'videos', 'documents', 'notifications', 'icc'],
@@ -63,6 +63,35 @@ async function rateLimit(ip, bucket, max, sec) {
   const k = `${NS}:rl:${bucket}:${ip}`; const n = await db().incr(k); if (n === 1) await db().expire(k, sec); if (n > max) fail('Trop de tentatives. Réessayez dans quelques minutes.');
 }
 
+/* ---- Points fidélité : barème, niveaux, avantages, calcul du solde (code identique côté navigateur et serveur) ---- */
+const POINTS_DEF = { enabled: true,
+  rules: { signup: 50, adhesion: 200, renouvellement: 150, presence: 50, events: { congres: 300, formation: 100, workshop: 80, journee: 60, conference: 50, table_ronde: 40, webinar: 30 } },
+  levels: [{ name: 'Membre', min: 0, perks: 'Accès à l’espace membre et aux tarifs membres.' }, { name: 'Bronze', min: 500, perks: 'Priorité d’inscription aux formations à places limitées.' },
+    { name: 'Argent', min: 1500, perks: 'Avantages Bronze + accès aux webinaires et documents réservés.' }, { name: 'Or', min: 3000, perks: 'Avantages Argent + places réservées aux conférences et mention dans le rapport annuel.' },
+    { name: 'Platine', min: 6000, perks: 'Avantages Or + invitation aux dîners officiels et aux comités scientifiques.' }],
+  rewards: [{ id: 'rw-web', name: 'Webinaire payant offert', cost: 300, desc: 'Une inscription gratuite à un webinaire payant de l’ASCo.', active: true },
+    { id: 'rw-guide', name: 'Guide ou document imprimé de l’ASCo', cost: 400, desc: 'Un guide, un recueil de recommandations ou un document imprimé, remis lors d’un événement.', active: true },
+    { id: 'rw-f20', name: 'Réduction de 20 % sur une formation', cost: 500, desc: 'À valoir sur une formation au choix.', active: true },
+    { id: 'rw-form', name: 'Formation offerte', cost: 1200, desc: 'Une inscription gratuite à une formation au choix (selon les places disponibles).', active: true },
+    { id: 'rw-cot', name: 'Cotisation annuelle à moitié prix', cost: 1500, desc: '50 % de réduction sur le renouvellement de l’adhésion.', active: true },
+    { id: 'rw-icc', name: 'Inscription au congrès ICC offerte', cost: 3000, desc: 'Une inscription gratuite au congrès international de l’ASCo.', active: true }] };
+function pointsCfg(st) { const p = (st && st.points) || {}; return { ...POINTS_DEF, ...p, rules: { ...POINTS_DEF.rules, ...(p.rules || {}), events: { ...POINTS_DEF.rules.events, ...((p.rules || {}).events || {}) } },
+  levels: Array.isArray(p.levels) && p.levels.length ? p.levels.slice().sort((a, b) => (+a.min || 0) - (+b.min || 0)) : POINTS_DEF.levels, rewards: Array.isArray(p.rewards) ? p.rewards : POINTS_DEF.rewards }; }
+function pointsLedger(D, uid, cfg) { const R = cfg.rules, out = [], u = (D.users || []).find(x => x.id === uid) || {}, mb = (D.members || []).find(x => x.userId === uid) || {};
+  const created = u.createdAt || mb.createdAt; if (+R.signup) out.push({ date: String(created || '').slice(0, 10), label: 'Création du compte', pts: +R.signup, kind: 'gain' });
+  (D.memberships || []).filter(m => m.userId === uid && m.validatedAt && ['validee', 'expiree', 'suspendue'].includes(m.status)).forEach(m => { const ren = m.type === 'renouvellement'; const v = +(ren ? R.renouvellement : R.adhesion) || 0;
+    if (v) out.push({ date: String(m.validatedAt).slice(0, 10), label: ren ? 'Renouvellement de l’adhésion' : 'Adhésion validée', pts: v, kind: 'gain' }); });
+  (D.registrations || []).filter(r => r.userId === uid && r.status === 'confirmee').forEach(r => { const e = (D.events || []).find(x => x.id === r.eventId); if (!e || e.published === false) return;
+    const paidOK = !(+r.amount) || ['paye', 'exonere', 'gratuit'].includes(r.payStatus || ''); if (!paidOK) return;
+    const base = e.points !== undefined && e.points !== null && e.points !== '' && isFinite(+e.points) ? +e.points : +((R.events || {})[e.type] || 0);
+    const t = (e.title && (e.title.fr || e.title.en)) || e.title || 'Événement'; if (base) out.push({ date: String(e.date || r.date || '').slice(0, 10), label: 'Inscription : ' + t, pts: base, kind: 'gain' });
+    if (r.present && +R.presence) out.push({ date: String(e.date || '').slice(0, 10), label: 'Présence : ' + t, pts: +R.presence, kind: 'gain' }); });
+  (D.points || []).filter(x => x.userId === uid && x.status !== 'refuse').forEach(x => out.push({ date: String(x.at || '').slice(0, 10), label: x.label || (x.kind === 'redeem' ? 'Avantage utilisé' : 'Ajustement'), pts: +x.amount || 0, kind: x.kind, status: x.status, id: x.id }));
+  out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const earned = out.filter(x => x.kind === 'gain' || (x.kind === 'adjust' && x.pts > 0)).reduce((t, x) => t + x.pts, 0), balance = out.reduce((t, x) => t + x.pts, 0);
+  const lv = cfg.levels.filter(l => earned >= (+l.min || 0)).pop() || cfg.levels[0], next = cfg.levels.find(l => (+l.min || 0) > earned) || null;
+  return { items: out, earned, balance, spent: earned - balance, level: lv, next }; }
+
 /* Lecture de toute la base */
 async function readAll() {
   const p = db().pipeline(); COLS.forEach(c => p.hgetall(kc(c))); OBJS.forEach(o => p.get(ko(o)));
@@ -86,7 +115,7 @@ function viewFor(D, s) {
     events: D.events.filter(pub).map(e => ({ ...e, _reg: regCount[e.id] || 0 })), news: D.news.filter(pub), articles: D.articles.filter(pub), videos: D.videos, albums: D.albums, publications: D.publications,
     partners: D.partners, board: D.board, speakers: D.speakers, categories: D.categories.filter(c => c.active !== false),
     documents: D.documents.filter(d => d.visibility !== 'admins').map(d => (d.visibility === 'public' || (d.visibility === 'members' && act)) ? d : { ...d, file: d.file ? { name: d.file.name } : undefined }),
-    users: [], members: [], memberships: [], companies: [], finances: [], payments: [], registrations: [], certificates: [], notifications: [], newsletter: [], messages: [], auditLogs: []
+    users: [], members: [], memberships: [], companies: [], finances: [], payments: [], registrations: [], certificates: [], notifications: [], newsletter: [], messages: [], auditLogs: [], points: []
   };
   const listed = D.members.filter(m => m.privacy && m.privacy.listed && !mine(m));
   out.members = listed.map(m => { const o = { id: m.id, userId: m.userId, title: m.title, firstName: m.firstName, lastName: m.lastName, tags: m.tags, privacy: m.privacy }; (m.privacy.fields || []).forEach(f => { if (f in m) o[f] = m[f]; }); return o; });
@@ -95,7 +124,7 @@ function viewFor(D, s) {
   if (uid) {
     const u = D.users.find(x => x.id === uid); if (u) out.users.push(cleanUser(u));
     out.members.push(...D.members.filter(mine)); out.memberships.push(...D.memberships.filter(mine));
-    ['payments', 'registrations', 'certificates', 'notifications'].forEach(c => { out[c] = D[c].filter(mine); });
+    ['payments', 'registrations', 'certificates', 'notifications', 'points'].forEach(c => { out[c] = (D[c] || []).filter(mine); });
   }
   return out;
 }
@@ -150,6 +179,12 @@ async function applyOps(s, ops, ctx) {
           p.hset(KEMAIL, { [v.email]: id });
         }
         if (ok && del && ex) p.hdel(KEMAIL, ex.email || '');
+      }
+      else if (c === 'points') {
+        if (isStaff(s)) ok = staffCan(role, c);
+        else if (s && !del && !ex && v && v.userId === uid && v.kind === 'redeem') { const cfg = pointsCfg(D.settings), rw = (cfg.rewards || []).find(x => x.id === v.rewardId && x.active !== false);
+          ok = !!rw && cfg.enabled !== false && pointsLedger(D, uid, cfg).balance >= (+rw.cost || 0);
+          if (ok) { Object.assign(v, { amount: -(+rw.cost || 0), label: 'Avantage : ' + rw.name, status: 'demande', at: new Date().toISOString(), by: s.email }); (D.points = D.points || []).push(v); } }
       }
       else if (c === 'members') { ok = isStaff(s) ? staffCan(role, c) : (s && !del && v && v.userId === uid && (!ex || ex.userId === uid)); }
       else if (c === 'memberships') {
