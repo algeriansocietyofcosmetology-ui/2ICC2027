@@ -1743,8 +1743,12 @@ function docTable(list) {
   if (!list.length) return `<div class="empty">${t('c.no_results')}</div>`;
   return `<div class="table-wrap"><table class="t"><thead><tr><th>Titre</th><th>Catégorie</th><th>Auteur</th><th>${t('c.date')}</th><th>Version</th><th>Visibilité</th><th></th></tr></thead><tbody>${list.map(docRow).join('')}</tbody></table></div>`;
 }
+const isDemoAlbum = a => !a.cover && !(a.photos || []).some(p => p.src);
+const isDemoVideo = v => !v.url;
+const showAlbum = a => Auth.isStaff() || !isDemoAlbum(a), showVideo = v => Auth.isStaff() || !isDemoVideo(v);
+const ytThumb = url => { const m = String(url || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg' : ''; };
 function videoCard(v, i) {
-  return `<article class="card"><div class="video-thumb" data-act="play" data-id="${v.id}" role="button" tabindex="0" aria-label="${t('c.watch')} : ${esc(L(v.title))}"><img src="${art(80 + i)}" alt=""><span class="play">${ICON.play}</span></div><div class="body"><span class="chip sky" style="align-self:flex-start">${esc(VIDEO_CATS[v.category] || v.category)}</span><h3>${esc(L(v.title))}</h3><div class="meta"><span>${fmtDate(v.date)}</span>${v.duration ? `<span>${esc(v.duration)}</span>` : ''}<span>${v.views || 0} vues</span></div></div></article>`;
+  return `<article class="card"><div class="video-thumb" data-act="play" data-id="${v.id}" role="button" tabindex="0" aria-label="${t('c.watch')} : ${esc(L(v.title))}"><img src="${esc(v.thumb || ytThumb(v.url) || art(80 + i))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${art(80 + i)}'"><span class="play">${ICON.play}</span>${isDemoVideo(v) ? '<span class="chip warn" style="position:absolute;top:8px;left:8px">Démo · lien à renseigner</span>' : ''}</div><div class="body"><span class="chip sky" style="align-self:flex-start">${esc(VIDEO_CATS[v.category] || v.category)}</span><h3>${esc(L(v.title))}</h3><div class="meta"><span>${fmtDate(v.date)}</span>${v.duration ? `<span>${esc(v.duration)}</span>` : ''}<span>${v.views || 0} vues</span></div></div></article>`;
 }
 function embedURL(url) {
   if (!url) return null;
@@ -1858,7 +1862,7 @@ function regState(e) {
 }
 function regBox(e) {
   const { u, reg, left, count } = regState(e), st = evStatus(e);
-  const vid = Q.col('videos').find(v => v.eventId === e.id);
+  const vid = Q.col('videos').find(v => v.eventId === e.id && showVideo(v));
   let action = '';
   if (st === 'past') {
     action = `<p class="small muted">Cet événement est terminé.</p>`;
@@ -1887,8 +1891,8 @@ function eventExtras(e) {
   const speakers = (e.speakerIds || []).map(id => Q.get('speakers', id)).filter(Boolean);
   const partners = (e.partnerIds || []).map(id => Q.get('partners', id)).filter(Boolean);
   const docs = Q.where('documents', d => d.eventId === e.id && d.visibility !== 'admins');
-  const albums = Q.where('albums', a => a.eventId === e.id);
-  const vids = Q.where('videos', v => v.eventId === e.id);
+  const albums = Q.where('albums', a => a.eventId === e.id && showAlbum(a));
+  const vids = Q.where('videos', v => v.eventId === e.id && showVideo(v));
   return { speakers, partners, docs, albums, vids };
 }
 V.event = (p) => {
@@ -2252,15 +2256,17 @@ V.media = (p, q) => {
   const tab = q.tab || 'videos', cat = q.cat || '', year = q.year || '';
   let body = '';
   if (tab === 'videos') {
-    const vs = Q.where('videos', v => !cat || v.category === cat).sort((a, b) => b.date.localeCompare(a.date));
+    const vs = Q.where('videos', v => (!cat || v.category === cat) && showVideo(v)).sort((a, b) => b.date.localeCompare(a.date));
     body = `<div class="filters"><div class="seg">${[['', t('c.all')], ...Object.entries(VIDEO_CATS)].map(x => `<a href="#/mediatheque?tab=videos${x[0] ? '&cat=' + x[0] : ''}" class="${cat === x[0] ? 'on' : ''}">${esc(x[1])}</a>`).join('')}</div></div>${vs.length ? `<div class="grid g3">${vs.map(videoCard).join('')}</div>` : `<div class="empty">${t('c.no_results')}</div>`}<p class="xs muted mt">Les vidéos sont hébergées sur YouTube ou Vimeo et intégrées ici : le serveur de l’ASCo ne stocke que les liens.</p>`;
   } else {
-    const albums = Q.col('albums').filter(a => !year || String(a.year) === year).sort((a, b) => b.date.localeCompare(a.date));
-    const years = [...new Set(Q.col('albums').map(a => String(a.year)))].sort().reverse();
+    const albums = Q.col('albums').filter(a => (!year || String(a.year) === year) && showAlbum(a)).sort((a, b) => b.date.localeCompare(a.date));
+    const years = [...new Set(Q.col('albums').filter(showAlbum).map(a => String(a.year)))].sort().reverse();
     const grouped = {}; albums.forEach(a => (grouped[a.year] = grouped[a.year] || []).push(a));
     body = `<div class="filters"><div class="seg"><a href="#/mediatheque?tab=photos" class="${!year ? 'on' : ''}">${t('c.all')}</a>${years.map(y => `<a href="#/mediatheque?tab=photos&year=${y}" class="${year === y ? 'on' : ''}">${y}</a>`).join('')}</div></div>
-    ${Object.keys(grouped).sort().reverse().map(y => `<h2>${y}</h2><div class="grid g4 mb">${grouped[y].map(a => `<article class="card"><a class="media" href="#/album/${a.id}" style="aspect-ratio:4/3"><img src="${esc(a.cover || (a.photos[0] ? a.photos[0].src || art(a.photos[0].art, 600) : art(9)))}" alt="" loading="lazy"></a><div class="body"><h3><a href="#/album/${a.id}">${esc(L(a.title))}</a></h3><div class="meta"><span>${fmtDate(a.date)}</span><span>${a.photos.length} photos</span></div></div></article>`).join('')}</div>`).join('') || `<div class="empty">${t('c.no_results')}</div>`}`;
+    ${Object.keys(grouped).sort().reverse().map(y => `<h2>${y}</h2><div class="grid g4 mb">${grouped[y].map(a => `<article class="card"><a class="media" href="#/album/${a.id}" style="aspect-ratio:4/3;position:relative">${isDemoAlbum(a) ? '<span class="chip warn" style="position:absolute;top:8px;left:8px;z-index:1">Démo · photos à ajouter</span>' : ''}<img src="${esc(a.cover || (a.photos[0] ? a.photos[0].src || art(a.photos[0].art, 600) : art(9)))}" alt="" loading="lazy"></a><div class="body"><h3><a href="#/album/${a.id}">${esc(L(a.title))}</a></h3><div class="meta"><span>${fmtDate(a.date)}</span><span>${a.photos.length} photos</span></div></div></article>`).join('')}</div>`).join('') || `<div class="empty">${t('c.no_results')}</div>`}`;
   }
+  const demoN = Q.col('albums').filter(isDemoAlbum).length + Q.col('videos').filter(isDemoVideo).length;
+  if (Auth.isStaff() && demoN) body = `<div class="panel" style="background:#FFF7E6;border-color:#F1D48A"><b>${demoN} élément(s) de démonstration</b> (albums sans vraie photo, vidéos sans lien YouTube/Vimeo) : ils sont <b>masqués aux visiteurs</b> et visibles ici pour l’équipe seulement.<div class="flex mt" style="gap:8px;flex-wrap:wrap"><a class="btn btn-sm btn-outline" href="#/admin/albums">Ajouter des photos</a><a class="btn btn-sm btn-outline" href="#/admin/videos">Renseigner les liens vidéo</a><button class="btn btn-sm btn-ghost" data-act="media-demo-clean">Supprimer les éléments de démonstration</button></div></div>` + body;
   return {
     title: t('nav.media') + ' | ASCo',
     html: pageHead(t('nav.media'), 'Vidéos des congrès, interviews, replays de webinaires, podcasts et galeries photos.', [[t('nav.media')]]) + `<section class="section"><div class="container"><nav class="tabs"><a href="#/mediatheque?tab=videos" class="${tab === 'videos' ? 'on' : ''}">${t('media.videos')}</a><a href="#/mediatheque?tab=photos" class="${tab === 'photos' ? 'on' : ''}">${t('media.photos')}</a></nav>${body}</div></section>`
@@ -3532,6 +3538,7 @@ const ACT = {
   'msg-toggle': async el => { const m = Q.get('messages', el.dataset.id); await API.update('messages', m.id, { handled: !m.handled }); render(); },
   // ---- Albums
   'album-photos': el => albumManager(el.dataset.id),
+  'media-demo-clean': () => { const A0 = Q.col('albums').filter(isDemoAlbum), V0 = Q.col('videos').filter(isDemoVideo); confirmBox(`Supprimer définitivement ${A0.length} album(s) sans photo réelle et ${V0.length} vidéo(s) sans lien ?`, async () => { for (const a of A0) await API.remove('albums', a.id); for (const v of V0) await API.remove('videos', v.id); toast('Éléments de démonstration supprimés.', 'ok'); render(); }, 'Supprimer'); },
   'photo-del': async el => { const a = Q.get('albums', el.dataset.a); a.photos = a.photos.filter(p => p.id !== el.dataset.id); await API.update('albums', a.id, { photos: a.photos }); albumManager(a.id); },
   'photo-save': async el => { const a = Q.get('albums', el.dataset.a); $$('#modalRoot [data-cap]').forEach(i => { const p = a.photos.find(x => x.id === i.dataset.cap); if (p) p.caption = i.value.trim(); }); await API.update('albums', a.id, { photos: a.photos }); closeModal(); toast('Légendes enregistrées.', 'ok'); render(); },
   // ---- Adhésions
@@ -4400,6 +4407,7 @@ document.addEventListener('input', e => {
   const q = el.value.toLowerCase().trim(); const box = $(el.dataset.live); if (!box) return;
   $$('[data-search]', box).forEach(x => x.classList.toggle('hidden', q && !x.dataset.search.includes(q)));
 });
+window.addEventListener('hashchange', () => { const lb = document.getElementById('lbRoot'); if (lb) lb.innerHTML = ''; });
 window.addEventListener('hashchange', render);
 /* L'équipe voit les nouvelles demandes sans recharger la page : rafraîchissement en arrière-plan au changement de page. */
 document.addEventListener('input', ev => { const ml = ev.target.closest && ev.target.closest('[data-act-input="ml-filter"]'); if (ml) { const q = ml.value.toLowerCase().trim(); $$('#ml-pick label').forEach(o => { o.style.display = !q || o.dataset.s.includes(q) ? 'flex' : 'none'; }); return; } const el = ev.target.closest && ev.target.closest('[data-act-input="reg-add-filter"]'); if (!el) return; const q = el.value.toLowerCase().trim(); $$('#raForm select[name=user] option').forEach(o => { o.hidden = !!q && !o.dataset.s.includes(q); }); });

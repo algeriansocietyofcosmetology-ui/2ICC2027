@@ -170,3 +170,8 @@ Administration → Sponsors → **Plan des stands** : vue d'ensemble (disponible
 - Page de connexion → « Mot de passe oublié ? » : e-mail avec un lien (2 heures, usage unique) vers la page « Choisir un nouveau mot de passe », puis connexion automatique.
 - Admin → Membres → « 🔑 Mot de passe » : envoie un lien de réinitialisation (48 heures) et l'affiche pour le copier ou l'envoyer par WhatsApp, même si l'envoi d'e-mails n'est pas configuré.
 - Admin → Messagerie e-mail → « Réglage de l'envoi des e-mails » : marche à suivre (Gmail + mot de passe d'application + variables Vercel) et bouton « Envoyer un e-mail de test » qui affiche l'erreur exacte en cas d'échec.
+
+## Médiathèque
+- Les albums sans vraie photo et les vidéos sans lien YouTube/Vimeo (contenu de démonstration) sont masqués aux visiteurs ; l'équipe les voit avec la mention « Démo » et un bandeau proposant d'ajouter les photos, de renseigner les liens ou de supprimer ces éléments.
+- Vignettes des vidéos : image YouTube automatique.
+- La visionneuse photo se ferme à chaque changement de page (elle bloquait les clics sur téléphone).
